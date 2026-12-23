@@ -8,7 +8,7 @@
 Hover uses Holo models to answer questions about your screen, click and type.</p>
 
 <p align="center">
-  <a href="https://github.com/hcompai/hover/releases/tag/v0.1.6-preview"><strong>Download v0.1.6 preview</strong></a> ·
+  <a href="https://github.com/hcompai/hover/releases/tag/v0.1.6"><strong>Download v0.1.6</strong></a> ·
   <a href="docs/usage.md">User guide</a> ·
   <a href="docs/development.md">Build from source</a>
 </p>
@@ -17,7 +17,7 @@ Hover uses Holo models to answer questions about your screen, click and type.</p
 
 You need an **Apple Silicon Mac running macOS 14 or later** and an [H account](https://platform.hcompany.ai) with access to H Models.
 
-1. **Install Hover.** Open [Hover.dmg](https://github.com/hcompai/hover/releases/download/v0.1.6-preview/Hover.dmg) and drag Hover into Applications.
+1. **Install Hover.** Open [Hover.dmg](https://github.com/hcompai/hover/releases/download/v0.1.6/Hover.dmg) and drag Hover into Applications.
    Coming from HoloPrime? [Quit and delete it first](docs/usage.md#first-launch).
 2. **Grant access.** Allow Accessibility, Screen Recording and Microphone during setup. Reopen the app when prompted.
 3. **Connect your H account.** Choose **Sign in with H** in **Account** and continue with Google in your browser. Hover saves a dedicated key on your Mac. To use an existing key, choose **Advanced**.

@@ -74,7 +74,7 @@ the new tag. It signs and notarizes `Hover.dmg` and drafts a release: write its 
 Without a tag, the workflow only keeps the notarized `Hover.dmg` in its artifacts.
 
 ```bash
-gh workflow run release.yml --ref main -f tag=v0.1.6-preview
+gh workflow run release.yml --ref main -f tag=v0.1.6
 ```
 
 The certificate and the notary key are secrets of the `release` environment, which only `main` can use:

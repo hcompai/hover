@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Tag of the draft release, such as v0.1.6-preview (empty = only build and notarize)
+        description: Tag of the draft release, such as v0.1.6 (empty = only build and notarize)
         type: string
 permissions:
   contents: read
