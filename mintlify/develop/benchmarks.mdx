@@ -1,0 +1,94 @@
+---
+title: "Benchmarks"
+description: "Measure a change with hover-bench: clicks on a test screen, failed steps replayed, tools, background tasks and speech."
+icon: "gauge-high"
+---
+
+Build first with `scripts/build.sh`. Run the examples from the repository root.
+
+<Warning>Live model calls use `HOLO_API_KEY` and may incur charges.</Warning>
+
+## Clicks and speech
+
+```bash
+.build/swiftc/release/HoverBench --image bench/screen.png --task "Turn on dark mode" \
+    --runs 6 --target 444,258,521,338
+bench/make-speech.sh      # the spoken requests, once, with the voices of this Mac
+.build/swiftc/release/HoverBench --ears bench/e2e/samantha-00.aiff --locale en-US
+```
+
+The image benchmark accepts `--model`, `--thinking` and `--width`. `bench/screen.html` renders the test screen
+(`screen.png`). The target box is the Dark thumbnail on Holo's 0–1000 grid. Make test speech with
+`say -v Samantha -o file.aiff "…"`.
+
+## Ask a failed step again
+
+Turn on **Hover → Record Tasks on This Mac**, or run the task with `-logLevel debug`. When Holo takes a wrong step, ask it
+again with the prompt it had and with the one of your branch. Nothing is clicked.
+
+```bash
+.build/swiftc/debug/HoverBench --replay ~/Library/Logs/Hover/TASK --step 4 --runs 5 --expect 'click .*Connect'
+```
+
+`--step` is the last one by default. `--expect` is a regular expression for the right decision: the command fails when this
+build finds it less often than the recorded prompt, or never. Only the prompt and the tool descriptions are replaced; the
+notes in the conversation stay as they were. To check a change in the notes or in the actions, run the task again.
+
+<Warning>A recording holds screenshots: do not commit one.</Warning>
+
+## Tools Holo makes
+
+```bash
+.build/swiftc/release/HoverBench --tools bench/tools/cases.json --verbose 1    # or holdout.json
+```
+
+Whether Holo writes a tool when it should, and whether its code works. The prompt, the tools and the sandbox are the real
+ones; the pages, sheets and sites are made up, so nothing on the Mac is touched. Calls are spaced for a key limited to 30
+requests a minute.
+
+## Background tasks and hands-free speech
+
+```bash
+mkdir -p .build/fixture
+swiftc bench/background/Fixture.swift -o .build/fixture/Fixture      # the test app, once
+.build/swiftc/release/HoverBench --background --only animated-dialog,app-mail --runs 2
+.build/swiftc/release/HoverBench --background bench/interjection/live.json      # words said during each task
+python3 bench/background/serve.py & .build/swiftc/release/HoverBench --background-apps bench/background/apps.json  # TextEdit, Calculator, Safari
+.build/swiftc/release/HoverBench --addressed bench/addressed/cases.json      # or holdout.json, questions.json (small talk)
+.build/swiftc/release/HoverBench --addressed bench/addressed/answers.json    # after a question of Hover's
+.build/swiftc/release/HoverBench --interjection bench/interjection/cases.json    # or holdout.json
+.build/swiftc/release/HoverBench --requests bench/requests/cases.json        # or holdout.json
+```
+
+| Option | What it measures |
+| --- | --- |
+| `--background` | Runs the real agent on trap pages (`bench/night/traps`) in a test window placed behind yours, and checks after each task that Hover moved no pointer and changed no front app. In `bench/interjection/live.json` each task gets a question, a correction or a thank-you once its first action has started: the task must still succeed |
+| `--background-apps` | Asks for tasks in real apps while it types in a window in front. It takes the screen, so leave the Mac alone, and skips an app that is already open. `--event minimise\|close\|quit\|stop` does that to the app partway. On CI, `Tests/Background/run.sh` does the same with scripted answers |
+| `--addressed` | Whether a sentence was said to Hover. Use the held-out sentences in `bench/addressed/holdout.json` to measure both missed requests and conversation accepted by mistake |
+| `--interjection` | Sorts labelled sentences said during a task and prints, for a range of `asideThreshold`, how many corrections would have been answered as questions (the task goes on uncorrected) against questions that steered |
+| `--requests` | What Holo reads in a request (`RequestReading`: closing something, a condition, every item of a set…) on labelled sentences in ten languages, English apart from the others. `former-words.json` has one English sentence for each word Hover used to look for, to check that none is lost |
+| `--languages bench/languages/typed.json` | Typed requests in 15 languages, one conversation that goes from English to French and back included; checks the action and the language of the reply |
+| `--hear CLIPS.json` | Plays recordings through the ears one after the other, with no language set, and prints the word accuracy per language |
+| `--judge bench/judge/cases.json --split test` | The [risk judge](/safety/guardrails#limits), one request every 7.6 s |
+
+## Time to first action
+
+`hover-bench` makes the app's exact first call (prompt, tools, screenshot) on a test screen, paced under the tier_1 limit
+(30 requests per minute per model). Task: “Turn on dark mode” on a System Settings screenshot, 6 runs each, every click on
+target.
+
+| Model | Screenshot | Time to the first action (median) |
+|---|---|---|
+| `holo4-27b` | 1280 px | **0.59 s** |
+| `holo4-35b-a3b` | 1280 px | 0.77 s |
+| `holo4-27b` | 960 px | 0.74 s |
+| `holo4-35b-a3b` | 960 px | 1.02 s |
+
+Holo playing a simulated 2048 (`hover-bench --play2048`, same prompt, tools and context as the app, 0.4 s per step added
+for capture and settle): one move per call, 50 useful moves per minute; with `press_keys` and small earlier frames, 122
+useful moves per minute (40 calls, 4 moves per call, score 764).
+
+## Compare models
+
+The [model evaluation suite](https://github.com/hcompai/hover/blob/main/bench/models/README.md) compares models on the
+same tasks. [Use your own server](/reference/models#your-own-server).

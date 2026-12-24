@@ -1,0 +1,83 @@
+---
+title: "Speech engines"
+description: "Choose who turns your voice into text: ElevenLabs, Gradium, a model on your Mac, or your own Whisper server."
+icon: "waveform-lines"
+---
+
+Select **Speech** in the Hover or Dock menu to change the transcription engine.
+
+| Engine | Where audio goes | Setup |
+| --- | --- | --- |
+| ElevenLabs Scribe | ElevenLabs | The default once connected. Choose **Connect ElevenLabs** in setup or in **Vault**. |
+| Gradium | Gradium | Choose **Connect Gradium** in **Vault** and paste a Studio key. Used when ElevenLabs is not connected, or when selected under **Speech**. |
+| Parakeet | Stays on this Mac | Choose **On this Mac** and download the model (483 MB). No account or key. |
+| Whisper large-v3 | Your GPU endpoint | [Set the server address](#gpu-whisper). |
+
+Without a cloud connection or a custom endpoint, Parakeet transcribes on the Mac once it is downloaded. Hover no longer
+uses Apple’s speech recognition. The selected Holo model still receives the request text and relevant screen information.
+
+<Info>
+  The Vault's **Check** reports the region for Gradium. By default Gradium takes the nearest one, in Europe or in the United
+  States; [keeping audio in Europe](https://docs.gradium.ai/guides/data-residency.md) is an option of its paid plans.
+</Info>
+
+## Connect a speech account
+
+Setup offers the model on this Mac, or ElevenLabs with your own account or key. To change it later or use Gradium, open
+**Hover → Settings… → Vault**.
+
+<Tabs>
+  <Tab title="ElevenLabs">
+    **Connect ElevenLabs** opens the browser using the bundled
+    [ElevenLabs CLI](https://elevenlabs.io/docs/eleven-agents/operate/cli). Review the permissions before approving: the
+    CLI asks for access beyond transcription.
+
+    If you prefer a restricted speech-to-text key, choose **Advanced** and paste it instead. Hover checks Scribe access
+    before saving the connection. **Disconnect** removes this app’s local session. It leaves other ElevenLabs logins
+    alone.
+  </Tab>
+  <Tab title="Gradium">
+    **Connect Gradium** opens [Gradium Studio](https://studio.gradium.ai/). Create a personal API key, return to the Vault,
+    paste it and choose **Save**. If you already have a key, choose **Advanced** to skip the browser. Hover checks the
+    connection without sending microphone audio.
+  </Tab>
+</Tabs>
+
+- **Replace** checks a new speech key before replacing the saved one.
+- **Remove** deletes the local key. To revoke the key, use the provider’s dashboard.
+
+<Warning>
+  The selected speech service receives your audio during dictation and may charge your account. Choose
+  **Speech → On this Mac** to use local dictation.
+</Warning>
+
+## On this Mac
+
+[Parakeet TDT 0.6b v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (NVIDIA, CC BY 4.0) turns your voice into text
+on your Mac, in [ten languages](/speech/languages). It shows the words while you speak and works without internet. The
+Holo model still needs a connection.
+
+Choose **Download** in setup or in **Hover → Settings… → Vault**. Hover downloads
+[FluidInference’s Core ML version](https://huggingface.co/FluidInference/parakeet-tdt-0.6b-v3-coreml) from Hugging Face to
+`~/.cache/parakeet`, checks every file, then macOS prepares it once, which can take a minute. **Remove** in the Vault
+deletes it.
+
+Parakeet works best on sentences. It can mishear a single word such as “up”, more often in French.
+
+## GPU Whisper
+
+Use an OpenAI-compatible Whisper server. These commands select the default local tunnel:
+
+```bash
+defaults write io.holodive.agent whisperURL http://127.0.0.1:18004/v1
+defaults write io.holodive.agent speechEngine whisper-gpu
+```
+
+Whisper receives the audio and returns the final words for utterances up to 30 seconds. Parakeet, when downloaded,
+displays interim words and gives the final ones if the server does not answer.
+
+To restore automatic selection:
+
+```bash
+defaults delete io.holodive.agent speechEngine
+```

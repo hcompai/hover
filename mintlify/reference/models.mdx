@@ -1,0 +1,53 @@
+---
+title: "Models and endpoints"
+description: "The Holo models Hover uses, how it falls back between them, and how to point it at your own server."
+icon: "microchip"
+---
+
+Hover uses Holo 4 27B from the [H Models API](https://platform.hcompany.ai/settings/api-keys), on its own endpoint
+(`holo4-27b-hover`). The shared `holo4-27b`, then `holo4-35b-a3b`, take over at the rate limit and when an answer is slow
+to start.
+
+| Model | Where | Requests |
+|---|---|---|
+| `holo4-27b-hover`, `holo4-27b`, `holo4-35b-a3b` | H Models API | Supports `thinking` and required tool calls |
+
+- **Three models, three budgets.** Each has its own 30 requests a minute on tier_1: 90 requests a minute instead of 30.
+- **Racing slow calls.** If no token comes back after a normal delay, the same request also starts on another model and
+  the first to answer wins.
+
+[Latency](/develop/architecture#latency) has the measures.
+
+## Your own server
+
+Hover can call any OpenAI-compatible server. For vLLM, start it with
+`--enable-auto-tool-choice --tool-call-parser qwen3_coder`, then set its address and relaunch Hover:
+
+```bash
+defaults write io.holodive.agent baseURL http://127.0.0.1:8000/v1
+defaults write io.holodive.agent model my-model
+```
+
+Set `HOLO_BASE_KEY` in `.env.holo` if the server asks for a key. Your H key is only sent to H.
+
+Hover then uses that one model, with no per-minute limit and no race between models. If the server cannot be reached or
+answers 404 or 5xx, calls go to the H Models API with `holo4-27b-hover` (`hFallbackModel`) for a minute. The task log then
+has a `fellBack` event.
+
+To restore the defaults:
+
+```bash
+defaults delete io.holodive.agent baseURL
+defaults delete io.holodive.agent model
+```
+
+To give one model its own server, use `endpoints` (or `HOLO_ENDPOINTS=id=url,…` in `.env.holo`):
+
+```bash
+defaults write io.holodive.agent endpoints -dict my-model http://127.0.0.1:8000/v1
+```
+
+## Compare models
+
+See the [benchmarks](/develop/benchmarks) and the
+[model evaluation suite](https://github.com/hcompai/hover/blob/main/bench/models/README.md) to compare models.

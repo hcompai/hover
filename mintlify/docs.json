@@ -1,0 +1,119 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Hover",
+  "description": "Control your Mac by voice or text. Hover uses Holo models to answer questions about your screen, click and type.",
+  "colors": {
+    "primary": "#7C3AED",
+    "light": "#B48CF5",
+    "dark": "#7C3AED"
+  },
+  "favicon": "/favicon.png",
+  "logo": {
+    "light": "/logo/light.svg",
+    "dark": "/logo/dark.svg",
+    "href": "/"
+  },
+  "fonts": {
+    "heading": { "family": "Plus Jakarta Sans", "weight": 700 },
+    "body": { "family": "Plus Jakarta Sans" }
+  },
+  "appearance": { "default": "system" },
+  "navbar": {
+    "links": [
+      { "label": "Releases", "href": "https://github.com/hcompai/hover/releases" },
+      { "type": "github", "href": "https://github.com/hcompai/hover" }
+    ],
+    "primary": {
+      "type": "button",
+      "label": "Download Hover",
+      "href": "https://github.com/hcompai/hover/releases/latest/download/Hover.dmg"
+    }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Guide",
+        "groups": [
+          {
+            "group": "Get started",
+            "pages": ["index", "quickstart"]
+          },
+          {
+            "group": "Use Hover",
+            "pages": [
+              "guide/talk-and-type",
+              "guide/answers",
+              "guide/background",
+              "guide/apps",
+              "guide/account"
+            ]
+          },
+          {
+            "group": "Speech",
+            "pages": ["speech/engines", "speech/languages", "speech/hands-free"]
+          },
+          {
+            "group": "Safety and privacy",
+            "pages": ["safety/guardrails", "safety/privacy", "safety/security"]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "Reference",
+            "pages": [
+              "reference/configuration",
+              "reference/models",
+              "reference/sites",
+              "reference/verification"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Develop",
+        "groups": [
+          {
+            "group": "Develop",
+            "pages": [
+              "develop/build",
+              "develop/testing",
+              "develop/benchmarks",
+              "develop/architecture",
+              "develop/release"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "contextual": {
+    "options": ["copy", "view", "claude", "chatgpt"]
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/hcompai/hover",
+      "website": "https://hcompany.ai"
+    },
+    "links": [
+      {
+        "header": "Hover",
+        "items": [
+          { "label": "Download", "href": "https://github.com/hcompai/hover/releases/latest" },
+          { "label": "Report a vulnerability", "href": "/safety/security" },
+          { "label": "MIT license", "href": "https://github.com/hcompai/hover/blob/main/LICENSE" }
+        ]
+      },
+      {
+        "header": "H",
+        "items": [
+          { "label": "H platform", "href": "https://platform.hcompany.ai" },
+          { "label": "Manage keys", "href": "https://platform.hcompany.ai/settings/api-keys" }
+        ]
+      }
+    ]
+  }
+}

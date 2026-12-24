@@ -1,0 +1,81 @@
+---
+title: "Spreadsheets, files and app controls"
+sidebarTitle: "Spreadsheets, files and apps"
+description: "Numbers, Excel and Finder handled directly, native window controls, and per-app preferences."
+icon: "table"
+---
+
+In most apps Hover works from the screen. In a few it reads and edits the content itself, which is faster and exact.
+
+## Spreadsheets
+
+With Numbers or Excel in front, Hover reads and edits the sheet itself instead of clicking in cells: “Add a total under
+the prices”, “Sort by score, highest first”, “Show column B as a percentage”. It reads exact values and formulas, also
+those off the screen, and reads back what it writes.
+
+- The first time, macOS asks whether Hover may control the app. To change it later: **System Settings → Privacy &
+  Security → Automation → Hover**. Without it, Hover works on the screen as in any other app.
+- Before it replaces filled cells, Hover asks and waits for your yes.
+- What it reads (up to 200 rows and 30 columns at a time) goes to the model, as screenshots do. A hidden app or window is
+  never read.
+- Charts, filters and pivot tables still go through the screen. Background mode does not use this.
+
+## Files in Finder
+
+With a Finder window in front (or the desktop), Hover works on the files themselves instead of dragging them: “Which file
+is the biggest?”, “Put the PDFs in a folder called Invoices”, “Rename these photos Trip 1, Trip 2…”, “Delete the
+screenshots”. It sees every file, also those off the screen.
+
+- The first time, macOS asks whether Hover may control Finder, as for [spreadsheets](#spreadsheets).
+- A file is never replaced, and a deleted one goes to the Trash.
+- Before it deletes, or moves or renames more than 5 items, Hover asks and waits for your yes.
+- Names, sizes and dates go to the model, not what the files hold. Hidden files, and the folders of macOS and of apps,
+  are left alone.
+
+## Copy and paste
+
+Hover pastes what it copied itself, or what you ask it to paste (“paste it here”, “colle ce que j’ai copié”). Anything
+else on the clipboard stays there. If the content is marked as hidden by a password manager, or looks like a password or a
+key, a window asks you first, and the model is not shown it.
+
+Shortcuts follow the keyboard layout in use, read at each key press: on a French keyboard ⌘A is sent on the key that gives
+“a”. A shortcut the layout cannot send, or that would arrive as quit, close, log out or a screenshot, is refused with an
+error.
+
+## Window controls and app preferences
+
+### Native controls
+
+During a desktop task Hover checks the native macOS Accessibility control under a proposed click when one is available.
+After the pointer moves and any confirmation finishes, the same control must still be there. A reference such as “this
+button” or “cette case” can include the label under the pointer from the current app. Custom canvases and other areas
+without supported controls keep the visual path. [How Hover checks its work](/reference/verification).
+
+### Background Task…
+
+Choose **Background Task…** from the app or Dock menu to work in a single unminimized window of a background app. Pick the
+app and window, then type a request. Hover can set a named text field, press a button, or change a toggle through
+Accessibility.
+
+- Keep the target app in the background. Hover requests one approval per change by default.
+- **Cancel**, a review timeout or switching to the target app stops the task. Use **Stop Hover** to stop manually.
+- An action already delivered to the app can still take effect. Check the window before retrying.
+- If it loses track of the window, finds an ambiguous control or cannot observe an effect, it stops. Large or custom
+  interfaces may be unsupported.
+
+### App preferences
+
+Use **App Preferences…** to save a short presentation preference for one running app. Clear the field and save to delete
+it. Notes are local plain text under `~/Library/Application Support/Hover/AppPreferences/` and accompany model requests
+for the matching app.
+
+<Warning>Leave private information out of app preferences. Hover only saves notes that you enter.</Warning>
+
+## Tools Hover makes
+
+With `makesTools` on, Holo can write its own JavaScript tools, run in a sandbox, and read pages and addresses directly. It
+is off by default; turn it on in the menu of Hover's menu bar icon, **Tools Hover Made**, or with:
+
+```bash
+defaults write io.holodive.agent makesTools -bool YES
+```

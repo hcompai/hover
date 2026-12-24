@@ -1,0 +1,30 @@
+---
+title: "Languages"
+description: "Which languages each speech engine hears, and what Hover answers in."
+icon: "language"
+---
+
+There is no language to set. Each sentence is recognised in the language you say it in, and Hover answers in that
+language. **Hover → Spoken Input** can hold it to one language, if yours is often taken for another (the `spokenLanguage`
+preference).
+
+| | ElevenLabs Scribe | Gradium | Parakeet (this Mac) |
+| --- | --- | --- | --- |
+| English, French, German, Spanish, Italian, Portuguese, Dutch, Polish, Swedish, Finnish | Yes | Yes | Yes |
+| Norwegian, Japanese, Korean, Arabic, Hindi | Yes | Yes | No |
+| Language told by itself | Yes | Yes (`any`) | Yes |
+
+Sources: [Gradium](https://docs.gradium.ai/guides/languages.md),
+[Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) (it knows 25 European languages; Hover keeps to these ten,
+so a short word is not heard as Russian or Greek), [Scribe](https://elevenlabs.io/docs/overview/capabilities/speech-to-text)
+(over 90 languages).
+
+## What Hover says
+
+- “Stop”, “arrête”, “stopp”, “止めて” and their like stop Hover at once in all 15 languages.
+- Hover replies in the language of your request, whatever the language of the screen, and can draft or translate text in
+  the language you ask for.
+- What Hover says by itself during a task (“Waiting for you”, why it stopped) is in English or French; menus and settings
+  are in English.
+- A spoken or typed “yes” to a confirmation counts in the 15 languages, with some
+  [limits](/safety/guardrails#limits).

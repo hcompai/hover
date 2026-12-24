@@ -1,0 +1,51 @@
+---
+title: "Testing"
+description: "The offline regression suite, the browser interaction suite and the tests in real apps."
+icon: "flask"
+---
+
+## Regression tests
+
+Run `scripts/test.sh` after a change, or double-click `scripts/Tester-Hover.command`.
+
+The default suite checks the local code and replays 100 synthetic English and French scenarios without API calls. Open
+`build/Regression/latest-replay/index.html` to inspect any decision.
+
+| Command | What it adds |
+| --- | --- |
+| `scripts/test.sh` | Local self-tests and the offline replay. This is what GitHub Actions runs |
+| `scripts/test.sh --native` | The isolated AppKit tests |
+| `scripts/test.sh --live` | New model decisions, potentially billable |
+
+See the [suite guide](https://github.com/hcompai/hover/blob/main/bench/regression/README.md) for paired comparisons,
+timing definitions, the five known failures and the limits of the simulated environment.
+
+## Browser interaction suite
+
+The [browser interaction suite](https://github.com/hcompai/hover/blob/main/bench/general/README.md) adds 512 scenarios
+across 16 families. It checks final UI state, replays 40 recorded model attempts and checks the Swift tool translator in
+CI. Fresh model decisions and live film lookups are opt-in.
+
+## In real apps
+
+These run in the real app and are not in CI, which has neither app:
+
+```bash
+Tests/Spreadsheets/run.sh numbers   # or excel: the spreadsheet tools, on new documents closed without saving
+Tests/Finder/run.sh                 # the Finder tools, on a new folder
+```
+
+`Tests/Background/run.sh` runs the background benchmark on CI with scripted answers in place of Holo's: it needs no key.
+[Background benchmarks](/develop/benchmarks#background-tasks-and-hands-free-speech).
+
+## CI
+
+GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request and on `main`, with no model call:
+
+| Job | What it checks |
+| --- | --- |
+| `lint` | Swift, Python and JavaScript style (`scripts/lint.sh`) |
+| `interactions` | The browser interaction suite, its recorded decisions and the Swift tool translator |
+| `hidden` | What is hidden from Holo stays out of its screenshots (`Tests/Hidden/run.sh`), in real browser windows |
+| `background` | Background mode in real apps, while another window is typed in (`Tests/Background/run.sh`) |
+| `build` | `swift build`, `swift test` and the offline regression suite (`scripts/test.sh`) |

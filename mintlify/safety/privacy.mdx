@@ -1,0 +1,107 @@
+---
+title: "Privacy and data"
+sidebarTitle: "Privacy"
+description: "What leaves your Mac in each mode, what is hidden from Holo, and what stays local."
+icon: "eye-slash"
+---
+
+Hover acts on your desktop and sends requests and screenshots to the selected model. Keep sensitive windows out of view
+and supervise the task.
+
+## What leaves the Mac
+
+When you type or say a request, Hover sends your words, and screenshots and text from your screen, to H's Models API: on
+H's European server if your account has access to it, otherwise on the one in the US. When the European server fails or is
+too slow, requests go to the US one for ten minutes, without a message. With ElevenLabs or Gradium, your audio goes to that
+company. With the voice model on the Mac, it stays there.
+
+**How long it is kept.** H deletes screenshots once processed, and your requests and what Hover did after 30 days, or 90
+days outside the European Economic Area
+([privacy policy](https://github.com/hcompai/hover/blob/main/Resources/Legal/privacy-policy.md)). Audio sent to ElevenLabs
+or Gradium follows that company's own rules.
+
+## What each mode sends
+
+<AccordionGroup>
+  <Accordion title="Desktop tasks" icon="desktop">
+    Desktop model requests include the request, screenshots of the display under the pointer, relevant observations and
+    any matching [app preference](/guide/apps#app-preferences). A native control label can accompany pointer references.
+  </Accordion>
+  <Accordion title="Words said or typed during a task" icon="comments">
+    Words said or typed during a task go to H with the task's request and the app name to be sorted. A question asked then
+    is answered from the task's context and a fresh screenshot.
+  </Accordion>
+  <Accordion title="Background Task…" icon="list-check">
+    Sends the typed request, available control names and toggle states, completed action descriptions and any matching
+    preference to the configured model service. Existing editable values are compared locally. No screenshots are taken in
+    this mode. Control labels may contain personal data. On the hosted H service a second, one-token target check can
+    receive the request and control list.
+  </Accordion>
+  <Accordion title="Work in the Background and one-off background requests" icon="layer-group">
+    Send screenshots of the chosen app’s windows, task context and request to the model. Hosted hands-free checks can send
+    the transcript, app name and previous request to H, including words ultimately classified as conversation. For a
+    one-off request, the target selection call sends only instructions and the current request. Voice prediction can send
+    a desktop observation before a late background instruction is heard. Say “in the background” first to avoid this.
+  </Accordion>
+  <Accordion title="Speech" icon="microphone">
+    Parakeet transcribes on your Mac. Gradium and ElevenLabs receive the audio the voice filter accepts. Selecting
+    `whisper-gpu` sends that audio to your configured Whisper server. [Speech engines](/speech/engines).
+  </Accordion>
+  <Accordion title="Spreadsheets and Finder" icon="table">
+    What Hover reads in Numbers or Excel (up to 200 rows and 30 columns at a time) goes to the model, as screenshots do. In
+    Finder, names, sizes and dates go to the model, not what the files hold. [Details](/guide/apps).
+  </Accordion>
+  <Accordion title="Updates" icon="arrows-rotate">
+    When it opens, then once a day, Hover asks GitHub for its latest version, and downloads it when it is newer. Without an
+    answer, it tries again an hour later. GitHub sees your IP address; the request says nothing else about you, your Mac or
+    your keys. This starts once you have accepted the terms, and **Automatic updates** in Settings turns it off.
+  </Accordion>
+</AccordionGroup>
+
+## Hidden from Holo
+
+Some windows are cut out of every screenshot on your Mac, before anything is sent, and Holo cannot click or type in them.
+Edit the list in the menu, **Hidden from Holo**. By default:
+
+- **Password managers:** Passwords, Keychain Access, 1Password, Bitwarden, LastPass, KeePassXC, MacPass, Keeper, Proton
+  Pass, Enpass, NordPass.
+- **Sensitive sites:** browser windows whose open tab is one of a
+  [short list](https://github.com/hcompai/hover/blob/main/Sources/DiveKit/Screen/HiddenSites.swift) of 69 password, bank,
+  tax and health record sites (subdomains included), or the browser's own password page.
+- **Private browser windows.**
+- **Notifications and desktop widgets.**
+
+An address never opens in one of these windows: Hover opens an ordinary window for it, or tells you if it can't.
+
+<Warning>
+  Holo is still told which app is in front. Other banks and health sites, the titles of other tabs, and the same
+  information in a document or an email are not hidden. Checked with Safari, Chrome and Firefox; in a browser that does not
+  give its page's address to Accessibility, sites are not recognized.
+</Warning>
+
+The `hiddenApps`, `hiddenSites`, `hidePrivateWindows` and `hideNotifications` preferences hold these lists.
+[Configuration](/reference/configuration#screen-and-privacy).
+
+## Instructions on screen
+
+Hover is built to follow your request, not text it reads on a page. This protection is not complete: a page or message can
+still mislead the model. Supervise tasks, above all on content you do not trust.
+
+## What stays on your Mac
+
+- **Keys.** Your H key and voice keys are saved in `~/Library/Application Support/io.holodive.agent/vault.sealed`,
+  readable by your macOS user only (mode 0600) and left out of backups. The file is encrypted with a key made by your
+  Mac's Secure Enclave: a copy of it does not open on another Mac. Hover does not use Keychain. A program running as your
+  user could still ask the Secure Enclave to open it.
+- **Logs.** Task logs are written to `~/Library/Logs/Hover/` and stay on your Mac. By default they hold timings, command
+  names and errors, not your words or screenshots. **Hover → Record Tasks on This Mac** (or `logLevel debug`) adds both,
+  with each request sent to Holo and its answer, until you turn it off. Hover erases a recording older than 3 days when it
+  starts. Keys are never logged.
+- **App preferences** are local plain text under `~/Library/Application Support/Hover/AppPreferences/`.
+- **Answers** you can revisit from the orb are kept in memory only, until Hover quits.
+
+## Links
+
+Any page or app can open a `hover://` link. By default a link can only offer a task, which you read in full and accept
+before it runs, show the text field, or stop a task. Links that start work directly are off unless you turn on
+`allowURLControl`.

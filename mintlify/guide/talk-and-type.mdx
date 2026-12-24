@@ -1,0 +1,97 @@
+---
+title: "Talk and type"
+description: "Shortcuts, what the orb says, correcting a running task and taking over with your hand."
+icon: "microphone"
+---
+
+## Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| <kbd>⌃</kbd> <kbd>H</kbd> or <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>V</kbd> | Toggle listening. Pause to send each request. |
+| A click on the Dock icon | Start listening |
+| <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>H</kbd> | Open the text field |
+| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>.</kbd> or <kbd>Esc</kbd> twice | Stop a task |
+
+<kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>.</kbd> is ⌘ and ⇧ with the key that types “.” on your keyboard layout; on a French
+keyboard, the key marked “;” and “.”. Hover follows a change of layout. While a task runs, the place of “.” on a US
+keyboard works too.
+
+## The orb
+
+The orb says one thing at a time:
+
+| The orb shows | Meaning |
+| --- | --- |
+| Nothing | Hover is off |
+| Listening | The microphone is on |
+| Working | A task runs |
+| Paused | You are using the trackpad, the mouse or the keys |
+| Waiting for you | Hover asked something; the question stays until you answer |
+
+With the microphone off, the text field opens again once the question is written: type your answer and press Return. If
+you have typed or clicked in another app since your request, the field leaves the keyboard there: click it or press
+<kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>H</kbd> to answer.
+
+**Hover → Show Live Captions** shows each word heard and each step instead.
+
+Click the orb to see the request in progress or to quit Hover; right-click it for the menu of the menu bar’s arrow.
+
+## Correct, ask, stop
+
+While a task runs, keep talking:
+
+- **Correct it.** “No, the other window.”
+- **Cancel it.** Say “Stop”.
+- **Ask where it is.** “Where are you at?” The answer shows in the caption while the task carries on.
+
+Check the result before retrying an edit.
+
+Hover sorts what you say during a task into a correction, a question answered beside the task, another task, or nothing
+to act on. [How the words are sorted](/develop/architecture#words-said-during-a-task).
+
+## Your hand pauses the task
+
+Moving the pointer, scrolling, clicking or typing stops Hover at once: a drag is dropped where it is, a text stops where
+it is, no key or button stays down. The orb shows “Paused”. Two seconds after your last movement, Hover looks at the
+screen again and goes on.
+
+- A question before a risky action is never answered by a pause.
+- Press <kbd>Esc</kbd> twice to stop for good.
+- A hand that rests on the trackpad does not pause anything.
+- Background work, which leaves you the pointer, does not pause.
+
+<Tip>
+  To have your input only delay the next action instead, run
+  `defaults write io.holodive.agent touchPauses off` and start a new task.
+</Tip>
+
+## Questions before risky actions
+
+Before it sends, deletes, buys, publishes or shares something, Hover asks and waits: say “yes” or “no”, type it, or use
+the buttons next to the target. Other words correct the task. On your bank's site or in a password manager it asks you to
+do the next steps, and goes on once you have left. See [what Hover asks before it acts](/safety/guardrails).
+
+When a CAPTCHA or a “verify you are human” page is in the way, Hover asks you to pass it and goes on by itself
+afterwards; it never ticks the box for you.
+
+## Conversation memory
+
+Hover remembers the conversation while it listens, and for five minutes after a reply. Say “Forget everything”, or choose
+**Forget This Conversation** in the menu, to start from nothing.
+
+## Sound volume
+
+Say “Set the volume to 30%”, “A bit louder” or “Mute the sound”: Hover changes the Mac’s volume directly, without opening
+Control Center, and says the level it reads back. If the volume of your screen or audio interface can only be changed on
+the device, Hover tells you so.
+
+## Languages
+
+Hover replies in the language of your request and can draft or translate text in another one. Go from French to English
+and back as you like: there is nothing to set. See [Languages](/speech/languages) for what each speech engine hears.
+
+## Links
+
+A `hover://run?task=…` link never starts a task by itself: Hover shows everything the link wrote, says it does not come
+from you, and runs it only if you click **Run**.

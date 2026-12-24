@@ -1,0 +1,99 @@
+---
+title: "Architecture"
+description: "Where the code lives, how words said during a task are sorted, and where the latency goes."
+icon: "sitemap"
+---
+
+## Source map
+
+Hover is a Swift package ([`Package.swift`](https://github.com/hcompai/hover/blob/main/Package.swift)): the `DiveKit`
+library, the `Hover` app and the `hover-bench` executable.
+
+| Path | Contents |
+|---|---|
+| `Sources/DiveKit/Model` | Holo client (streamed tool calls), Holo tools → commands, credentials, Vault, models and endpoints |
+| `Sources/DiveKit/Audio` | Ears (on-device recognition and endpointing), microphone |
+| `Sources/DiveKit/Agent` | Agent (sessions, speculation, work loop), executor, task log |
+| `Sources/DiveKit/Commands`, `Input`, `Screen` | Command parsing, keyboard and pointer input with CGEvent, screen capture with ScreenCaptureKit |
+| `Sources/DiveKit/Tools` | Page elements, web fetch, Google Sheets, and the sandbox for tools Holo makes |
+| `Sources/Hover` | The app: orb, composer, companion, captions, drawings, menus, `hover://` URLs |
+| `Sources/Hover/Setup` | Setup and Settings window: permissions, Vault, shortcuts |
+| `Sources/HoverBench` | `hover-bench` ([benchmarks](/develop/benchmarks)) |
+| `Tests` | Swift tests, self-tests and the scripted runs in real apps ([testing](/develop/testing)) |
+| `bench` | Benchmarks, fixtures and the browser interaction suite |
+| `scripts` | Build, try a change (`dev.sh`), test, DMG (`dmg.sh` and `dmg/`) |
+
+## Words said during a task
+
+<Frame caption="Holo sorts what you say during a task in 0.11 s: a question gets a side answer in 0.66 s, a correction goes into the running task, another task replaces it, the rest is ignored.">
+  <img src="/images/conversation-lane.png" alt="Diagram: your words go to a one-token Holo call that sorts them into a question (side answer), a correction (running task), another task (new task) or nothing to act on (ignored)." />
+</Frame>
+
+One short Holo call sorts the words (`Interjection`). The work loop waits for the verdict before each action and before it
+ends. The answer to a question comes from a separate call that repeats the task's last request with a fresh screenshot and
+can only use the `answer` tool. It runs on the selected model, never on the 35B-A3B fallback, which misread the prices of
+the bench's shop page every time. In doubt, the words are a correction.
+
+The drawing's source is
+[`docs/images/conversation-lane.svg`](https://github.com/hcompai/hover/blob/main/docs/images/conversation-lane.svg).
+
+## Latency
+
+The task log records the time from the end of the request to the first action (the `latency` event). The numbers below
+come from individual experiments. They depend on the model, network, screen content and server load.
+
+<AccordionGroup>
+  <Accordion title="Words during a task">
+    Holo sorts them in 0.11 s (median of 91; 0.14 s for 9 in 10) while the current action runs. Side answers come 0.66 s
+    after the words (median of 20; 9 in 10 within 2.6 s). A task that is asked a question takes its next look as soon as
+    one that is not (0.15 s after the action). A task nobody speaks to makes no extra call.
+  </Accordion>
+  <Accordion title="Ears">
+    The microphone never stops. Gradium or ElevenLabs Scribe hears each utterance, push to talk included, or Parakeet on
+    the Mac: it has no streaming mode, so it reads the utterance again every 150 ms. What you say while the agent works
+    steers it (“no, the other window”) without stopping it, and a question is answered beside it.
+  </Accordion>
+  <Accordion title="Speculation">
+    Hands-free, off unless `speculate` is on. After 150 ms of silence, once the live words cover the speech before it, the
+    Holo call starts on them. Its actions are held until your turn really ends (350 ms of silence, 550 ms after a sentence)
+    with the same request; otherwise the call is dropped and restarted. In two days of use, 20 calls out of 248 were kept.
+  </Accordion>
+  <Accordion title="Streamed actions">
+    Each tool call runs the moment its JSON closes in the stream, while Holo is still writing the next one.
+  </Accordion>
+  <Accordion title="No thinking before the first step">
+    Holo reasons at every later step (`thinking task`), and at the first when the request is a click (“click Q3”):
+    otherwise it clicks something else when Q3 is not on screen. `thinking auto` turns its reasoning on only after a step
+    failed or changed nothing on screen.
+  </Accordion>
+  <Accordion title="Local and instant commands">
+    Typed requests such as “Open Safari” can run locally in foreground mode. Directions, enter, space, escape, “left three
+    times”, “again”, and browser shortcuts (next tab, back, reload, zoom, copy, paste, page down…) run as key presses.
+    Hands-free mode still checks who is being addressed. In a game, a lone short word goes to the closest direction
+    (“Lef” → left). `press_keys` lets Holo send its next 3–4 moves at once in a keyboard game.
+  </Accordion>
+  <Accordion title="Local transcription">
+    [Parakeet](/speech/engines#on-this-mac) took about 40 ms to transcribe a completed sentence in local tests. It can
+    mishear very short commands.
+  </Accordion>
+  <Accordion title="Light context">
+    Earlier screenshots stay in context at 480 px: three full frames took 927 ms to a decision, the current frame plus two
+    small ones 590 ms, as fast as one frame.
+  </Accordion>
+  <Accordion title="Warm connection">
+    A ping every 20 s while Hover is in use; a cold connection cost 0.7–2 s.
+  </Accordion>
+  <Accordion title="Three Holo 4 models and racing">
+    Calls go to `holo4-27b-hover`, then `holo4-27b`, then `holo4-35b-a3b` when the ones before have no budget left (each
+    has its own 30 requests a minute on tier_1): 90 requests a minute instead of 30. If no token comes back after a normal
+    delay, the same request also starts on another model and the first to answer wins (p90 per call 1.4 s, worst 1.9 s,
+    where single calls spiked to 2–4 s).
+  </Accordion>
+  <Accordion title="Live screen">
+    During a session the display is captured continuously (ScreenCaptureKit, 30 fps): an observation costs 2 ms instead of
+    a 52 ms capture, and “settled” is read from the changed rectangles around the last action, 132 ms on a still screen
+    instead of 300–450 ms. A video elsewhere does not hold it back.
+  </Accordion>
+</AccordionGroup>
+
+[Time to first action](/develop/benchmarks#time-to-first-action) has the measures per model and screenshot width.
