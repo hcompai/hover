@@ -7,7 +7,15 @@ final class SimulatedServer: URLProtocol {
     /// Another answer from H's European server: a status, or 0 for a lost connection.
     nonisolated(unsafe) static var europe: Int?
     nonisolated(unsafe) private static var hosts: [String] = []
+    /// P(yes) by model, for a yes or no question; any other model needs credits (402).
+    nonisolated(unsafe) static var yes: [String: Double]?
     private static let lock = NSLock()
+    private static func model(_ request: URLRequest) -> String {
+        guard let stream = request.httpBodyStream else { return "" }
+        stream.open()
+        defer { stream.close() }
+        return ((try? JSONSerialization.jsonObject(with: stream)) as? [String: Any])?["model"] as? String ?? ""
+    }
     /// The servers asked since the last call.
     static func asked() -> [String] {
         lock.withLock {
@@ -21,12 +29,38 @@ final class SimulatedServer: URLProtocol {
     override func stopLoading() {}
     override func startLoading() {
         Self.lock.withLock { Self.hosts.append(request.url!.host!) }
+        if let yes = Self.yes {
+            let p = yes[Self.model(request)]
+            let tops = p.map { #"{"token":"Yes","logprob":\#(log($0))},{"token":"No","logprob":\#(log(1 - $0))}"# } ?? ""
+            let response = HTTPURLResponse(url: request.url!, statusCode: p == nil ? 402 : 200, httpVersion: nil, headerFields: nil)!
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(#"{"choices":[{"logprobs":{"content":[{"top_logprobs":[\#(tops)]}]}}]}"#.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+            return
+        }
         let special = request.url!.host! == "api.eu.hcompany.ai" ? Self.europe : nil
         guard let status = special ?? Self.status, status != 0 else { client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost)); return }
         let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(#"{"error":{"message":"simulated"}}"#.utf8))
         client?.urlProtocolDidFinishLoading(self)
+    }
+}
+
+/// A yes heard in the room answers the question only once a model says so, or when it names Hover.
+@MainActor private func spokenYesChecks(_ client: HoloClient) async {
+    defer { SimulatedServer.yes = nil; _ = SimulatedServer.asked() }
+    let spare = "holo4-35b-a3b"
+    for (words, models, expected, calls) in [
+        ("Yes", [HoloModels.main: 0.9], true, 1), ("Yes", [HoloModels.main: 0.45], false, 1), ("Yes", [spare: 0.9], true, 3), ("Yes", [spare: 0.1], false, 3),
+        ("Yes", [:], false, 3), ("Hover, yes", [:], true, 0), ("Oui Hover", [:], true, 0),
+    ] as [(String, [String: Double], Bool, Int)] {
+        SimulatedServer.yes = models
+        _ = SimulatedServer.asked()
+        let pool = ModelPool(HoloModels.hosted, limit: 10)
+        let meant = await UserAsk.isMeant(words, question: "Place the order?", app: nil, threshold: 0.2, client: client, pool: pool).yes
+        let asked = SimulatedServer.asked().count
+        check(meant == expected && asked == calls, "“\(words)” with \(models): \(meant), \(asked) calls")
     }
 }
 
@@ -63,6 +97,8 @@ final class SimulatedServer: URLProtocol {
         let others = SimulatedServer.asked()
         check(others.count == 4 && Set(others) == ["api.hcompany.ai"], "so are a yes or no question and the warm-up: \(others)")
     }
+
+    await spokenYesChecks(client)
 
     // An account that Europe accepted: Europe first, then the US until Europe has had time to recover.
     let saved = Preferences.server

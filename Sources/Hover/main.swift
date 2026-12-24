@@ -153,6 +153,11 @@ import DiveKit
             self.openForReply()
             self.confirm.ask(question) { [weak self] yes in self?.agent.asks.answer(yes) }
         }
+        agent.onUnsureYes = { [weak self] question, words in
+            guard let self else { return }
+            guard let question else { self.orb.say(words, quiet: true, hold: 6); return }
+            self.confirm.ask(question.noting(words)) { [weak self] yes in self?.agent.asks.answer(yes) }
+        }
         // While a task runs, typing in the bar steers it instead of starting over.
         // Mic: start (or end) a voice conversation. The bar folds into the orb, which shows the microphone.
         composer.onVoice = { [weak self] in

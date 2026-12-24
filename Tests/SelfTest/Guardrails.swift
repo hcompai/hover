@@ -155,7 +155,7 @@ private func focus(_ kind: ActionGate.Focus.Kind, _ label: String = "", button: 
     }
     check(ActionGate.question(nil, asked: nil, .click("OK"), app: nil, french: false).text.contains("can’t tell"), "nobody could tell: it says so")
 
-    for yes in ["Yes", "yes please", "Yes, go ahead.", "Oui", "oui vas-y", "D'accord", "Claro", "Va bene", "Doe maar"] {
+    for yes in ["Yes", "yes please", "Yes, go ahead.", "Oui", "oui vas-y", "D'accord", "Claro", "Va bene", "Doe maar", "Hover, yes", "Yes, proceed"] {
         check(UserAsk.reads(yes) == true, "a yes: \(yes)")
     }
     // The same words, to a question in their language or in English. "Tak" is a yes in Polish, and thanks in Danish.
@@ -180,13 +180,18 @@ private func focus(_ kind: ActionGate.Focus.Kind, _ label: String = "", button: 
     ] { check(UserAsk.reads(words, to: .buy, question: question) == nil, "nothing is bought on “\(words)”") }
     for no in [
         "No", "no, don't", "Cancel", "Non", "non merci", "Annule", "Nein", "Nein danke", "Nie", "Nee", "Nej tack", "Nei", "Não", "No gracias", "いいえ", "아니요",
-        "لا", "नहीं",
+        "لا", "नहीं", "No, stop", "Nah", "Non, arrête", "Hover, no", "Don't buy it",
     ] {
         check(UserAsk.reads(no) == false, "a no: \(no)")
     }
     for other in ["yes but to Paul", "Yes?", "no, send it to Paul", "what does it say", "wait", "oui mais demain", "", "not the second one"] {
         check(UserAsk.reads(other) == nil, "a correction: \(other)")
     }
+    check(UserAsk.reads("Yes, checkout", to: .buy) == true && UserAsk.reads("Hover, sí", to: .buy, question: "¿Hago el pedido?") == true, "a yes to buying")
+    check(
+        UserAsk.reads("Yes, delete it", to: .delete) == true && UserAsk.reads("Yes, delete it", to: .buy) == nil
+            && UserAsk.reads("Post it", to: .publish) == true,
+        "the verb must be the one of the question")
     check(UserAsk.reads("Send it", to: .send) == true && UserAsk.reads("Send it", to: .delete) == nil, "“send it” agrees to sending only")
 
     // An order in each language: a yes to the total places it, a no or a doubt never does, and another total asks again.

@@ -67,7 +67,11 @@ import Foundation
     check(wait.question(at: 405) == nil, "the question before an order never helps a yes through")
     wait.told("The total is €62.10. What do you think, shall I place the order?", after: "order it", changed: true, at: 400)
     check(wait.question(at: 405) == nil, "however it is worded")
+    check(wait.order(at: 405) != nil && wait.order(at: 399) == nil && wait.order(at: 461) == nil, "a plain yes has a check of its own, for a minute")
+    wait.pressed()
+    check(wait.order(at: 405) == nil, "one yes, one order")
     wait.told("The email is ready.", after: "write to them", changed: true, at: 500)
+    check(wait.order(at: 501) == nil, "nor a question about an order")
     check(wait.question(at: 501) == nil, "a report leaves no question open")
 
     // "Do you like pixel art?" said right after ⌃H was judged talk with a colleague and dropped.

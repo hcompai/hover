@@ -137,7 +137,7 @@ enum OrderGate {
         ok okay alright all right great perfect super yes yeah yep yup sure absolutely definitely certainly of course go ahead for it them \
         do i m am would d like want to me confirm confirmed approve approved place submit the this that my order buy book pay payment \
         purchase please now so well just and you can may let s us thanks thank is fine good correct exactly everything works sounds \
-        looks hey holo holoprime hover oui ouais parfait accord vas y va allez allons aller on tu vous peux pouvez je j veux confirme \
+        looks proceed checkout hey holo holoprime hover oui ouais parfait accord vas y va allez allons aller on tu vous peux pouvez je j veux confirme \
         confirmez confirmer c ca est bon tres bien sur valide validez valider commande commandez commander la le ma cette tout toute passe \
         passez passer paye payez paie payer paiement achete achetez acheter reserve reservez reserver fais faites faire lance lancez lancer \
         marche moi pour exact exactement parfaitement absolument evidemment volontiers avec plaisir a fait parti et alors maintenant merci \
@@ -147,7 +147,7 @@ enum OrderGate {
     /// Hesitations, and what a recognizer writes for these words.
     private static let heard = [
         (#"\b(?:u+m+|u+h+m*|h+u+m+|h+m+|e+rm?|e+u+h*|heu|a+h+|o+h+|eh|hein|ben|bah|bon(?= (?:oui|ok|d accord|vas y|alors)))\b"#, " "),
-        (#"\ba head\b"#, "ahead"), (#"\bgoahead\b"#, "go ahead"), (#"\b(?:yea|yeh|yess+|yas)\b"#, "yes"),
+        (#"\ba head\b"#, "ahead"), (#"\bgoahead\b"#, "go ahead"), (#"\bcheck out\b"#, "checkout"), (#"\b(?:yea|yeh|yess+|yas)\b"#, "yes"),
         (#"\b(?:vasy|vazy|vasi|va si|va s y|vas i|va zy|va z y)\b"#, "vas y"), (#"\b(?:ces|cest|sait|c et|s est|ses) bon\b"#, "c est bon"),
         (#"\b(?:daccord|dacor|d accor|d accords)\b"#, "d accord"), (#"\b(that|let|it)s\b"#, "$1 s"), (#"\bi([md])\b"#, "i $1"),
         (#"\bcest\b"#, "c est"), (#"\bsil (?=te|vous)"#, "s il "), (#"\b(?:comman?des|comande[sz]?|command)\b"#, "commande"),
@@ -160,7 +160,7 @@ enum OrderGate {
         ),
     ]
     private static let saysYes =
-        #"\b(?:yes|yeah|yep|yup|(?<!you )sure|absolutely|definitely|certainly|of course|go ahead|go for it|do it|please do"#
+        #"\b(?:yes|yeah|yep|yup|(?<!you )sure|absolutely|definitely|certainly|of course|go ahead|go for it|do it|please do|proceed"#
         + "|let s (?:go|order|buy|do it)|i approve|approved|confirm|confirmed|submit (?:it|the order|my order)"
         + "|place (?:it|the order|my order|this order|that order)|(?:order|buy|book|pay) (?:it|them|now|everything|please|all of it)|pay"
         + "|oui|ouais|vas y|allez y|allons y|on y va|c est parti|bien sur|absolument|evidemment|tout a fait|volontiers|avec plaisir"
@@ -282,6 +282,14 @@ struct OrderWait {
         if asks, !Self.asksWhich(line) { return nil }
         // In a long reply, the question can come before a list of choices.
         return reply.count > 600 ? line.suffix(200) + "\n…" + reply.suffix(400) : reply
+    }
+
+    /// The question about the total of an order, while the words begun at `time` may answer it. Only for a plain yes, with its own check
+    /// (UserAsk.isMeant).
+    func order(at time: TimeInterval) -> String? {
+        guard asks, !sent, time >= askedAt, time < answersUntil, ReplyPolicy.asksBack(reply) else { return nil }
+        let line = reply.split(whereSeparator: \.isNewline).last { $0.contains("?") }.map(String.init) ?? ""
+        return Self.asksWhich(line) ? nil : String(reply.suffix(400))
     }
 
     /// "Which one would you like?", which a plain yes does not answer.

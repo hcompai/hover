@@ -30,6 +30,18 @@ public enum Decide {
         return Verdict(yes: p, ms: Int((ProcessInfo.processInfo.systemUptime - t0) * 1000))
     }
 
+    /// The same from the first model of the pool that answers.
+    static func yes(_ question: String, client: HoloClient, pool: ModelPool) async throws -> Verdict {
+        var tried: Set<String> = [], failure: Error = DecideError.noAnswer
+        while let model = pool.pick(excluding: tried, preferred: Decide.model) {
+            try Task.checkCancellation()
+            tried.insert(model)
+            pool.noteCall(model)
+            do { return try await yes(question, client: client, model: model) } catch { failure = error }
+        }
+        throw failure
+    }
+
     /// One choice among a few, each named by a single letter: the probability of each letter, from the same one-token
     /// call as `yes` (the API returns at most 5 top tokens, so at most 5 choices).
     public struct Choice: Sendable {

@@ -75,8 +75,9 @@ A request made while such a page is already in front (“open my mail”) runs i
   need a question (a “Schedule send” button) and asked for nothing on 1 of 38 (removing an item from a cart). On the 53 used to write its
   instructions: 1 of 25 and 2 of 28. In French alone, over both: 0 of 24 missed, 1 of 28 for nothing. These are few pages, made for the test.
   When that model has no room left in the minute, holo4-35b-a3b judges: it missed as many (1 of 29) and asked for nothing far more often (12 of 38).
-- Hands-free, Holo checks that a “yes” is the answer to the question, but a “yes” said next to the microphone at that moment by someone else
-  sounds the same. Use the wake word, push-to-talk or the buttons where others are talking.
+- Hands-free, Holo checks that a “yes” is the answer to the question, the one about the total of an order too. When it is not sure, or no
+  model answers, nothing is done and Hover says so: say “Hover, yes”, which needs no check. A “yes” said next to the microphone at that
+  moment by someone else sounds the same: use the wake word, push-to-talk or the buttons where others are talking.
 - A control with a plain name that does something final goes without a question.
 - A spoken or typed “yes” counts in English, French, Spanish, Italian, Portuguese, German, Dutch, Swedish, Norwegian, Danish, Polish, Japanese, Korean,
   Arabic and Hindi, to a question in the same language or in English. A question in French needs a yes in French, and “tak” alone (yes in Polish,

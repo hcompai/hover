@@ -1240,6 +1240,20 @@ import ImageIO
         guard !Self.justOpened(voiceOpenedAt, saidAt: saidAt) else { return nil }
         guard settings.addressedCheck, !pushToTalk, !settings.wakeWord, !HoloClient.isSelfHosted, let client else { return nil }
         let front = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? lastOtherApp : $0 }
+        if !busy || gate != nil, let order = wait.order(at: saidAt), OrderGate.approves(text), OrderGate.sameLanguage(text, as: order) {
+            return Task { @MainActor [weak self] in
+                guard let self else { return false }
+                let meant = await self.isMeant(text, question: order, client: client)
+                if !meant {
+                    Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 300_000_000)  // after the turn is dropped and the orb is back to listening
+                        guard self.isCurrent(gen), !self.busy else { return }
+                        self.onUnsureYes?(nil, UserAsk.unsure(french: HumanCheck.ask(order).french))
+                    }
+                }
+                return meant
+            }
+        }
         // Once an answer is accepted, its task runs and the question is closed.
         let asked = busy && gate == nil ? nil : wait.question(at: saidAt)
         let question = Decide.addressedQuestion(
@@ -2275,17 +2289,24 @@ import ImageIO
             asks.answer(yes)
             return true
         }
-        // A yes to a risky action needs more certainty than small talk, whatever that threshold is.
-        let threshold = max(0.5, settings.addressedThreshold)
-        let prompt = UserAsk.heard(text, question: question.text, app: lastOtherApp?.localizedName)
-        pool.noteCall(Decide.model)
         Task { @MainActor [weak self] in
-            let verdict = try? await Decide.yes(prompt, client: client)
             guard let self else { return }
-            self.log?.event("guardrailHeard", metrics: .init(ms: verdict?.ms, p: verdict?.yes), debug: ["text": text])
-            if let verdict, verdict.yes >= threshold, self.asks.question == question { self.asks.answer(true) }
+            let meant = await self.isMeant(text, question: question.text, client: client)
+            guard self.asks.question == question else { return }
+            if meant { self.asks.answer(true) } else { self.onUnsureYes?(question, UserAsk.unsure(french: question.french)) }
         }
         return true
+    }
+
+    /// A yes was heard, and nothing says that it was for Hover: the question it may answer (nil: the one about an order, in the last reply),
+    /// and what to tell the user.
+    public var onUnsureYes: ((UserAsk.Question?, String) -> Void)?
+
+    private func isMeant(_ text: String, question: String, client: HoloClient) async -> Bool {
+        let (yes, verdict) = await UserAsk.isMeant(
+            text, question: question, app: lastOtherApp?.localizedName, threshold: settings.addressedThreshold, client: client, pool: pool)
+        log?.event("guardrailHeard", metrics: .init(ms: verdict?.ms, p: verdict?.yes, matched: yes), debug: ["text": text])
+        return yes
     }
 
     /// The checked call, held until the user agrees when it has an effect. Nil: it goes.
