@@ -48,7 +48,10 @@ extension AppDelegate {
             line("Show Hover", #selector(openBar), "h", [.control, .command]),
             line(agent.voiceActive ? "Stop Listening" : "Start Listening", #selector(toggleVoiceFromMenuBar), "h", .control),
         ]
-        if agent.running, !agent.voiceActive { out.append(line("Stop Task", #selector(stopTask), ".", [.command, .shift])) }
+        // With the microphone on, the shortcut ends the listening too.
+        if agent.hasTask {
+            out.append(agent.voiceActive ? line("Stop Task", #selector(stopTaskAlone)) : line("Stop Task", #selector(stopTask), ".", [.command, .shift]))
+        }
         let tools = NSMenuItem(title: "Tools Hover Made", action: nil, keyEquivalent: "")
         tools.submenu = madeToolsMenu()
         out += [

@@ -78,6 +78,27 @@ Task { @MainActor in
         await pause(1)
         print("ok question", yes)
     }
+
+    // The button that stops the task: only under the pointer, only while there is a task.
+    guard let stop = views(StopGlyph.self, in: app.windows.first?.contentView).first else { fail("the stop button") }
+    var task = true, stops = 0
+    orb.canStop = { task }
+    orb.onStop = {
+        stops += 1; task = false
+    }
+    await pause(1)
+    // The user's pointer may be on the orb.
+    guard stop.isHidden != (orb.debugInfo()["opened"] as? Bool) else { fail("the stop button shows with the orb closed: \(orb.debugInfo())") }
+    orb.toggleDetails()
+    await pause(1.5)
+    guard !stop.isHidden else { fail("the stop button does not show on the open orb") }
+    click(stop, agent: true)
+    guard stops == 0 else { fail("the agent stopped its own task") }
+    click(stop, agent: false)
+    guard stops == 1 else { fail("the stop button") }
+    await pause(1.5)
+    guard stop.isHidden else { fail("the stop button stays after the task") }
+    print("ok stop")
     exit(0)
 }
 app.run()

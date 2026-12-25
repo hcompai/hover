@@ -68,13 +68,14 @@ Hover installs only a version signed by H. Up to 0.1.6, it cannot update itself:
 | ⌃H or ⌃⌥V | Toggle listening. Pause to send each request. |
 | A click on the Dock icon | Start listening |
 | ⌃⌘H | Open the text field |
-| ⌘⇧. or Esc twice | Stop a task |
+| ⌘⇧. or Esc twice | Stop a task, and listening |
 
 ⌘⇧. is ⌘ and ⇧ with the key that types “.” on your keyboard layout; on a French keyboard, the key marked “;” and “.”.
 Hover follows a change of layout. While a task runs, the place of “.” on a US keyboard works too.
 
 Rest the pointer on the orb: it opens on the microphone, with its shortcut, and on a small text field. Click the field to
-type; it grows with what you write. Drag the orb anywhere: what hangs from it follows, and it opens upwards in the lower half of the
+type; it grows with what you write. While a task runs, a square at the end stops it; with the microphone on, Hover goes on
+listening. Drag the orb anywhere: what hangs from it follows, and it opens upwards in the lower half of the
 screen.
 
 The orb says one thing at a time: nothing when Hover is off, “Listening”, “Working”, “Paused” while you use
@@ -98,7 +99,7 @@ afterwards; it never ticks the box for you.
 
 Your hand pauses the task. Moving the pointer, scrolling, clicking or typing stops Hover at once: a drag is dropped where
 it is, a text stops where it is, no key or button stays down. The orb shows “Paused”. Two seconds after your last movement, Hover looks at the screen again and goes
-on. While a password field has the focus it waits longer, up to a minute. A question before a risky action is never answered by a pause. Press Esc twice to stop for good. A hand that rests
+on. While a password field has the focus it waits longer, up to a minute. A question before a risky action is never answered by a pause. Press Esc twice, or the square on the orb, to stop for good. A hand that rests
 on the trackpad does not pause anything. Background work, which leaves you the pointer, does not pause.
 To have your input only delay the next action instead, run `defaults write io.holodive.agent touchPauses off` and start a new task.
 

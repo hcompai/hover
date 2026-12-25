@@ -7,6 +7,7 @@ import DiveKit
 /// - it widens for words: "Listening", "Working" or "Waiting for you" (`CalmState`), or each word heard and each step with
 ///   live captions;
 /// - under the pointer it opens to the right, on the microphone and a sliver of the text field; a click on that opens it to type;
+///   while a task runs, a button to stop it is at the end;
 /// - a click on the sphere lowers it over the last requests and their answers;
 /// - what Hover has to say falls from it as a drop (`Drop`): an answer, a question, why a task stopped.
 /// A right click opens Hover's menu. The orb can be dragged anywhere, by a drop too; what it opens goes with it.
@@ -17,6 +18,9 @@ import DiveKit
     var onSubmit: ((String) -> Void)?
     /// The microphone, or its button: start or end listening.
     var onMic: (() -> Void)?
+    /// The button that stops the task, and whether there is a task to stop.
+    var onStop: (() -> Void)?
+    var canStop: (() -> Bool)?
     /// A click on the sphere, before it shows the list: true when it was handled (setup missing).
     var onOrbClick: (() -> Bool)?
     /// Whether the orb has something to open. Otherwise it keeps its words, and a click goes to `onOrbClick`.
@@ -32,6 +36,8 @@ import DiveKit
     static let openWidth: CGFloat = 440, cardWidth: CGFloat = 380
     /// Along the first line once it is open: the middle of the microphone, the left edge of the field, and how much of it shows at first.
     private static let micX: CGFloat = 60, fieldX: CGFloat = 80, sliver: CGFloat = 40, pad: CGFloat = 8
+    /// What the stop button takes from the field.
+    private static let stopRoom = StopGlyph.side + 6
     /// The words of the capsule, and the room after them.
     private static let wordsX: CGFloat = 52, wordsEnd: CGFloat = 18
 
@@ -46,6 +52,7 @@ import DiveKit
     private let mic = MicGlyph()
     private let micKeys = NSTextField(labelWithString: "⌃H")
     private let field = RequestField()
+    private let stop = StopGlyph()
     private let history = History()
     private var words = Words("")
     /// The sentences before, on their way out.
@@ -59,7 +66,7 @@ import DiveKit
         micKeys.font = .systemFont(ofSize: 10, weight: .semibold)
         micKeys.textColor = H.limestone.withAlphaComponent(0.7)
         micKeys.alignment = .center
-        for view in [ball, words, history, field, micKeys, mic] as [NSView] { body.addSubview(view) }
+        for view in [ball, words, history, field, micKeys, mic, stop] as [NSView] { body.addSubview(view) }
         ball.frame = NSRect(x: 0, y: 0, width: Self.height, height: Self.height)
 
         root.find = { [weak self] in self?.target($0) }
@@ -87,6 +94,10 @@ import DiveKit
             self.press()
             if self.typing { self.fold() } else { self.listed = false; self.muted = true }
             self.onMic?()
+        }
+        stop.action = { [weak self] in
+            self?.press()
+            self?.onStop?()
         }
         history.quit.action = { [weak self] in self?.onQuit?() }
 
@@ -307,6 +318,8 @@ import DiveKit
     private var muted = false
     private var entered: CGFloat = 0, left: CGFloat = 0
     private var onField = false, onMicrophone = false
+    /// There is a task to stop.
+    private var stoppable = false
     private weak var hot: HotView?
     /// The user's pointer, in the world. nil: the agent has it.
     private var pointer: CGPoint?
@@ -357,7 +370,7 @@ import DiveKit
         }
         let row = p.map { CGPoint(x: $0.x - s.x.x, y: $0.y - s.y.x) } ?? .zero, first = on && opened && (0..<Self.height).contains(row.y)
         onMicrophone = first && (44..<77).contains(row.x)
-        onField = first && row.x >= 77
+        onField = first && row.x >= 77 && !isOnStop(row)
 
         let over = p.flatMap(target) as? HotView
         if over !== hot {
@@ -369,6 +382,9 @@ import DiveKit
         if resting > 0.25, !history.whole { history.showWhole(); wake() }
     }
 
+    /// At a point of the body.
+    private func isOnStop(_ row: CGPoint) -> Bool { stoppable && s.stop.x > 0.5 && stop.frame.insetBy(dx: -3, dy: -6).contains(row) }
+
     private func historyPoint(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x - s.x.x - history.frame.minX, y: p.y - s.y.x - history.frame.minY) }
 
     /// What a press lands on, at a point of the world.
@@ -378,6 +394,7 @@ import DiveKit
         let row = CGPoint(x: p.x - s.x.x, y: p.y - s.y.x)
         guard opened else { return body }
         if (44..<77).contains(row.x), (0..<Self.height).contains(row.y) { return mic }
+        if isOnStop(row) { return stop }
         if field.frame.insetBy(dx: -3, dy: -6).contains(row) {
             return field.target(CGPoint(x: row.x - field.frame.minX, y: row.y - field.frame.minY), typing: typing)
         }
@@ -471,12 +488,14 @@ import DiveKit
         let slash = Spring(1, 0.42, 0.86), lit = Spring(0, 0.25, 1), hearing = Spring(0, 0.25, 1), swell = Spring(0, 0.12, 0.8)
         let keys = Spring(0, 0.42, 0.74), field = Spring(0, 0.34, 1), tall = Spring(0, 0.32, 0.86), glow = Spring(0.1, 0.25, 1)
         let words = Spring(0, 0.36, 1), edge = Spring(0, 0.4, 1)
+        /// How much of the stop button shows.
+        let stop = Spring(0, 0.34, 0.9)
         /// Under a press, near the pointer, out of the agent's way.
         let press = Spring(1, 0.3, 0.6), near = Spring(0, 0.4, 0.7), gone = Spring(0, 0.32, 0.9)
         let all: [Spring]
         init() {
             all = [
-                x, y, w, h, micX, micY, micSize, disc, slash, lit, hearing, swell, keys, field, tall, glow, words, edge, press, near, gone,
+                x, y, w, h, micX, micY, micSize, disc, slash, lit, hearing, swell, keys, field, tall, glow, words, edge, stop, press, near, gone,
             ]
         }
     }
@@ -505,6 +524,8 @@ import DiveKit
     func step(_ dt: CGFloat) {
         let before = (hovered, onField, onMicrophone)
         follow(dt)
+        let task = canStop?() ?? false
+        if task != stoppable { stoppable = task; wake() }
         if before != (hovered, onField, onMicrophone) || dodge > 0 { wake() }
         let nearby = pointer.map { ramp(-hypot($0.x - s.x.x - 22, $0.y - s.y.x - 22), -70, -20) } ?? 0
         if abs(nearby - s.near.to) > 0.01, !opened { wake() }
@@ -569,14 +590,15 @@ import DiveKit
         if let words = shown.words, says { speak(words.text, words.detail, quiet: words.quiet, room: open - Self.wordsX - Self.wordsEnd) }
         if says { self.words.shimmer(shown.state == .thinking || shown.state == .planning) }
 
-        let sliver = Self.fieldX + Self.sliver + (onField ? 7 : 0) + Self.pad
+        let stopping = stoppable && opened, end = Self.pad + (stopping ? Self.stopRoom : 0)
+        let sliver = Self.fieldX + Self.sliver + (onField ? 7 : 0) + end
         let width = says ? min(open, Self.wordsX + words.width + Self.wordsEnd) : !opened ? Self.height : wide ? open : sliver
         if abs(width - s.w.to) > 0.1 {
             let far = abs(width - s.w.x) > 150
             if width < s.w.x { s.w.tune(far ? 0.46 : 0.4, 0.88) } else { s.w.tune(far ? 0.54 : 0.46, far ? 0.8 : 0.7) }
             s.w.to = width
         }
-        s.tall.to = wide ? field.extra(width: open - Self.fieldX - Self.pad) : 0
+        s.tall.to = wide ? field.extra(width: open - Self.fieldX - end) : 0
         let v = visible, room = (opensUp ? s.y.to + Self.height - v.minY : v.maxY - s.y.to) - OrbPlace.margin - Self.height - s.tall.to
         let list = history.aim(listed: listed, shown: s.h.x - Self.height - s.tall.x, room: room)
         let height = Self.height + s.tall.to + (listed ? min(room, list) : 0)
@@ -598,6 +620,7 @@ import DiveKit
         s.hearing.to = micState == .hearing ? 1 : 0
         s.swell.to = on ? voice : 0
         s.edge.to = on ? 1 : running || asking ? 0.55 : 0
+        s.stop.to = stopping ? 1 : 0
         s.near.to = opened ? 0 : near
         s.gone.to = dodge > 0 ? 1 : 0
         s.press.to = 1
@@ -696,7 +719,11 @@ import DiveKit
             old.place(at: NSPoint(x: Self.wordsX, y: -7 * (1 - alpha.x)), room: spoken)
             old.alphaValue = alpha.x.clamped(0, 1)
         }
-        let room = max(0, s.w.x - Self.pad - Self.fieldX), tall = max(0, s.tall.x)
+        let shows = s.stop.x.clamped(0, 1)
+        stop.setFrameOrigin(NSPoint(x: s.w.x - Self.pad - StopGlyph.side, y: (Self.height - StopGlyph.side) / 2))
+        stop.alphaValue = shows * ramp(s.w.x, 100, 140)
+        stop.isHidden = stop.alphaValue < 0.02
+        let room = max(0, s.w.x - Self.pad - shows * Self.stopRoom - Self.fieldX), tall = max(0, s.tall.x)
         // It grows away from the first line, like the body.
         field.frame = NSRect(x: Self.fieldX, y: 8 - (up ? tall : 0), width: room, height: RequestField.height + tall)
         field.alphaValue = s.field.x.clamped(0, 1) * ramp(room, 4, 20)
@@ -737,6 +764,7 @@ import DiveKit
         func r(_ v: CGRect) -> String { "\(Int(v.minX)),\(Int(v.minY)) \(Int(v.width))x\(Int(v.height))" }
         return [
             "panel": r(panel.frame), "body": r(bodyFrame), "state": state.rawValue, "opened": opened, "typing": typing, "listed": listed,
+            "stop": !stop.isHidden,
             "drops": drops.map { r($0.frame) }, "moving": awake, "clickThrough": panel.ignoresMouseEvents,
         ]
     }

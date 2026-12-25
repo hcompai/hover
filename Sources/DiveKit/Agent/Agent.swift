@@ -994,17 +994,7 @@ import ImageIO
             if self.executor.heldForVoice, self.words(text) >= 2 { self.executor.extendVoiceHold() }
             // "Stop" stops at once, before the sentence is even over.
             if LocalIntent.isStop(text, soFar: true) {
-                self.speechFrom = nil
-                // A later noise/drop callback must not restore a cancelled request.
-                self.reopened = nil
-                self.speechRevision &+= 1
-                self.sorting.drop()
-                self.abortSpeculation()
-                guard self.busy else { return }
-                self.log?.event("bargeIn", ["what": "stop"])
-                self.cancelRequest("Stopped")
-                self.executor.holdForVoice(false)
-                self.emit(gen, .listening)
+                self.stopRequest("Stopped")
                 return
             }
             // Still the user's turn: idle, or a speculative call waiting for them to finish.
@@ -1391,6 +1381,29 @@ import ImageIO
         busy = false
         if messages.count > gate.mark { messages.removeSubrange(gate.mark...) }
         if voiceActive { onPhase?(.listening) }
+    }
+
+    /// There is a task to stop. A guess at what the user is still saying is not one.
+    public var hasTask: Bool { voiceActive ? busy && (gate == nil || gate?.open == true) : running }
+
+    /// Stops the task alone: with the microphone on, Hover goes on listening, as when the user says "stop".
+    public func stopTask(_ reason: String) {
+        guard hasTask else { return }  // it ended just before the click
+        if voiceActive { stopRequest(reason) } else { stop(reason) }
+    }
+
+    private func stopRequest(_ why: String) {
+        speechFrom = nil
+        // A later noise/drop callback must not restore a cancelled request.
+        reopened = nil
+        speechRevision &+= 1
+        sorting.drop()
+        abortSpeculation()
+        guard busy else { return }
+        log?.event("bargeIn", ["what": "stop"])
+        cancelRequest(why)
+        executor.holdForVoice(false)
+        emit(generation, .listening)
     }
 
     private func cancelRequest(_ why: String) {
