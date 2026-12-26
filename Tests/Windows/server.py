@@ -41,7 +41,9 @@ class Handler(BaseHTTPRequestHandler):
             lines = [self.command + " " + self.path] + [f"{k.lower()}: {v}" for k, v in self.headers.items()]
             return self.reply(body="\n".join(lines).encode(), Content_Type="text/plain; charset=utf-8")
         if path == "/zip":
-            return self.reply(body=gzip.compress("plié — 你好".encode()), Content_Encoding="gzip", Content_Type="text/plain")
+            return self.reply(
+                body=gzip.compress("plié — 你好".encode()), Content_Encoding="gzip", Content_Type="text/plain"
+            )
         if path == "/elsewhere":
             host, port = self.headers["Host"].rsplit(":", 1)
             return self.reply(302, Location=f"http://{host}:{int(port) + 1}/echo")
@@ -133,7 +135,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def frame(self, first, data):
         n = len(data)
-        size = bytes([n]) if n < 126 else b"\x7e" + struct.pack(">H", n) if n < 65536 else b"\x7f" + struct.pack(">Q", n)
+        size = (
+            bytes([n]) if n < 126 else b"\x7e" + struct.pack(">H", n) if n < 65536 else b"\x7f" + struct.pack(">Q", n)
+        )
         self.wfile.write(bytes([first]) + size + data)
         self.wfile.flush()
 
