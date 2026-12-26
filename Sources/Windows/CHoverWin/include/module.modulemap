@@ -1,5 +1,6 @@
 module CHoverWin {
   header "ax.h"
-    header "http.h"
+  header "http.h"
+  header "image.h"
   export *
 }

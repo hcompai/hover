@@ -23,7 +23,10 @@ let package = Package(
 
 #if os(Windows)
     // Sources/Windows gives the shared code the Apple modules it imports, over Win32.
-    let system = ["ole32", "oleaut32", "uiautomationcore", "user32", "dwmapi", "version", "shlwapi", "shell32", "advapi32", "winhttp", "ws2_32"]
+    let system = [
+        "ole32", "oleaut32", "uiautomationcore", "user32", "dwmapi", "version", "shlwapi", "shell32", "advapi32", "winhttp", "ws2_32", "gdi32", "windowscodecs",
+        "windowsapp",
+    ]
     let apple = [
         "AppKit", "ApplicationServices", "AudioToolbox", "AVFAudio", "AVFoundation", "CoreAudio", "CoreGraphics", "CoreImage", "CoreMedia", "CoreML",
         "CoreVideo", "Darwin", "ImageIO", "JavaScriptCore", "NaturalLanguage", "Network", "os", "ScreenCaptureKit", "Security",

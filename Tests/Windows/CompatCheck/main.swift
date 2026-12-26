@@ -20,6 +20,8 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "network" {
     exit(failures == 0 ? 0 : 1)
 }
 
+languageChecks()
+
 // A number is never taken for a boolean, nor the other way round.
 let one: Any = NSNumber(value: 1), yes: Any = true
 check(CFGetTypeID(yes) == CFBooleanGetTypeID() && CFGetTypeID(NSNumber(value: true)) == CFBooleanGetTypeID(), "true is a boolean")
@@ -86,6 +88,11 @@ do {
             let code = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(target.x), Float(target.y), &hit)
             check(code == .success && hit.map { CFEqual($0, field) } == true, "and the text area is what is there")
         }
+        try await screenChecks(app, words: "42 €")
+        key(0x37, true)
+        key(0x00, true)
+        key(0x00, false)
+        key(0x37, false)
         key(0x33, true); key(0x33, false)
     }
     let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
