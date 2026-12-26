@@ -33,7 +33,7 @@
         await repeated("capture") { _ = try await ScreenCapture.capture(display: Displays.working()) }
         await repeated("read a JPEG") { _ = FrameDiff.image(frame.jpeg) }
         await repeated("write a JPEG") { _ = ScreenCapture.encodeJPEG(image) }
-        await repeated("read the words", 30) { _ = ScreenText.read(frame.jpeg) }
+        await repeated("read the words", 200) { _ = ScreenText.read(frame.jpeg) }
         await repeated("hidden windows") { _ = HiddenWindows.look() }
         await repeated("apps by display") { _ = Displays.appsByDisplay() }
         if let front = NSWorkspace.shared.frontmostApplication {
