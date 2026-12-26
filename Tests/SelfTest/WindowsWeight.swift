@@ -39,8 +39,8 @@
         if let front = NSWorkspace.shared.frontmostApplication {
             await repeated("controls of \(front.localizedName ?? "?")", 30) { _ = PageTable.read(pid: front.processIdentifier, seconds: 2) }
         }
-        await repeated("a request", 60) {
-            var request = URLRequest(url: URL(string: "http://10.0.2.2:8777/v1/models")!)
+        await repeated("a request nobody answers", 60) {
+            var request = URLRequest(url: URL(string: "http://127.0.0.1:9/")!)
             request.timeoutInterval = 3
             _ = try? await URLSession.shared.data(for: request)
         }

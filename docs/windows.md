@@ -58,7 +58,8 @@ scripts\windows\build.ps1                   # build\windows\<arch>\Hover, ready 
 scripts\windows\installer.ps1               # build\windows\Hover-Setup-<arch>.exe, with Inno Setup 6
 ```
 
-`build.ps1 -Arch x64` also works on an ARM PC. The debug build shows Hover in screenshots when `HOVER_SEEN` is set.
+`build.ps1 -Arch x64` also works on an ARM PC. The debug build shows Hover in screenshots when `HOVER_SEEN` is set,
+and hears `HOVER_MIC=recording.wav` (16 kHz mono) instead of the microphone. `SelfTest --weigh` measures the memory and the handles each part keeps.
 `Tests/Windows/CompatCheck` checks the layer itself on a real desktop.
 
 ## Release it
