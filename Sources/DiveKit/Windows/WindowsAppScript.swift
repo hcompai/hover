@@ -22,13 +22,13 @@
             _ source: String, _ query: [String: Any], in target: Target, slow: String, explain: (String) -> String
         ) async throws -> [String: Any] {
             if let reached = await InputDriver.reached { reached("script"); throw InputError("a self-test") }
-            let windows = windows(of: target.pid), excel = source == SpreadsheetScript.source
+            let windows = windows(of: target.pid), excel = source == SpreadsheetScript.source, shown = NSWorkspace.shared.folderInFront
             nonisolated(unsafe) let query = query
             let answer = Answer()
             Thread.detachNewThread {
                 guard hv_com_enter() else { return answer.give(["error": "Windows did not answer"]) }
                 do {
-                    answer.give(try excel ? ExcelBook(query, windows: windows).run() : ExplorerFolder(query, windows: windows).run())
+                    answer.give(try excel ? ExcelBook(query, windows: windows).run() : ExplorerFolder(query, shown: shown).run())
                 } catch let failure as Failed { answer.give(["error": failure.what]) } catch { answer.give(["error": error.localizedDescription]) }
                 hv_com_leave()
             }
@@ -76,10 +76,11 @@
         private let q: [String: Any]
         private let start: String, selected: [String], home = NSHomeDirectory().windowsPath
 
-        init(_ query: [String: Any], windows: [UInt64]) throws {
+        /// `shown`: the window in front, 0 for the desktop. Never another folder than the one the user sees.
+        init(_ query: [String: Any], shown: UInt64?) throws {
             q = query
             var path: UnsafeMutablePointer<UInt16>?, chosen: UnsafeMutablePointer<UInt16>?
-            guard hv_folder_shown(windows.first ?? 0, &path, &chosen) else { throw Failed("place") }
+            guard let shown, hv_folder_shown(shown, &path, &chosen) else { throw Failed("place") }
             start = AppScript.text(path)
             selected = AppScript.text(chosen).split(separator: "\n").map(String.init)
         }

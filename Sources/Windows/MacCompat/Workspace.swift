@@ -317,7 +317,7 @@ public final class NSWorkspace: @unchecked Sendable {
         throw OpenError()
     }
 
-    private static func execute(_ target: String, _ arguments: String?) -> Bool {
+    fileprivate static func execute(_ target: String, _ arguments: String?) -> Bool {
         target.withCString(encodedAs: UTF16.self) { file in
             func run(_ parameters: UnsafePointer<WCHAR>?) -> Bool {
                 var info = SHELLEXECUTEINFOW()
@@ -428,5 +428,22 @@ extension NSRunningApplication {
             guard let count = GetSidSubAuthorityCount(sid)?.pointee, count > 0 else { return nil }
             return GetSidSubAuthority(sid, DWORD(count) - 1)?.pointee
         }
+    }
+}
+
+extension NSWorkspace {
+    public static let explorer = (ProcessInfo.processInfo.environment["SystemRoot"] ?? "C:\\Windows") + "\\explorer.exe"
+    private static func isFolder(_ hwnd: HWND) -> Bool { DesktopWindow.className(hwnd) == "CabinetWClass" }
+    /// A window of File Explorer is in front, and not the taskbar or the desktop.
+    public var showsFolder: Bool { GetForegroundWindow().map(Self.isFolder) ?? false }
+    /// What File Explorer shows in front: a window, by its number, or the desktop, as 0. Nil for anything else, the taskbar included.
+    public var folderInFront: UInt64? {
+        guard let front = GetForegroundWindow() else { return nil }
+        if Self.isFolder(front) { return UInt64(UInt(bitPattern: front)) }
+        return DesktopWindow.isDesktop(front) ? 0 : nil
+    }
+    /// Brings the last one used forward, or opens one.
+    public func showFolder() {
+        if let open = DesktopWindow.all().first(where: Self.isFolder) { Self.bringForward(open) } else { _ = Self.execute(Self.explorer, nil) }
     }
 }

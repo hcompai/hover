@@ -86,21 +86,21 @@ enum FinderFiles {
     static func run(_ query: [String: Any], in target: AppScript.Target) async throws -> [String: Any] {
         try await AppScript.run(
             FinderScript.source, query, in: target,
-            slow: "Finder did not answer in 30 s: a dialog may be open. Part of it may be done: look at it.", explain: explain)
+            slow: localWords("Finder did not answer in 30 s: a dialog may be open. Part of it may be done: look at it."), explain: explain)
     }
 
     static func explain(_ error: String) -> String {
         let parts = error.split(separator: ":", maxSplits: 1).map(String.init), what = parts.count > 1 ? line(parts[1]) : ""
         switch parts.first {
-        case "place": return "The Finder window in front shows no folder (Recents, AirDrop, a search, a dialog). Open the folder first."
-        case "changed": return "Finder shows another folder now, or this one is changing: nothing was done. Call list_files again."
+        case "place": return localWords("The Finder window in front shows no folder (Recents, AirDrop, a search, a dialog). Open the folder first.")
+        case "changed": return localWords("Finder shows another folder now, or this one is changing: nothing was done. Call list_files again.")
         case "same": return "They are already in that folder."
         case "twice": return "The same file is named twice: nothing was done."
         case "folder" where !what.isEmpty: return "There is no folder “\(what)” there. Call list_files, or new_folder to make it."
         case "missing" where !what.isEmpty: return "Not in the folder in front: \(what). Nothing was done. Call list_files for the exact names."
         case "taken" where !what.isEmpty: return "Already used there: \(what). Nothing was done, and nothing is ever replaced. Choose other names."
-        case "system" where !what.isEmpty: return "\(what) belongs to macOS or to apps: Hover changes nothing there."
-        default: return "Finder refused: \(line(error))"
+        case "system" where !what.isEmpty: return "\(what) belongs to \(localWords("macOS")) or to apps: Hover changes nothing there."
+        default: return localWords("Finder") + " refused: \(line(error))"
         }
     }
 
@@ -125,14 +125,14 @@ enum FinderFiles {
         case "move_files":
             let moved = out["moved"] as? [String] ?? [], left = out["left"] as? [String] ?? []
             text = "Moved \(count(moved.count)) from \(at) to \(short(out["to"] as? String ?? "")): \(some(moved))."
-            if !left.isEmpty { text += " On another disk Finder copies: the originals of \(some(left)) are still in \(at)." }
+            if !left.isEmpty { text += " On another disk \(localWords("Finder")) copies: the originals of \(some(left)) are still in \(at)." }
         case "rename_files":
             let done = (out["renamed"] as? [[String: String]] ?? []).map { "\($0["from"] ?? "") → \($0["to"] ?? "")" }
             text = "Renamed \(count(done.count)) in \(at): \(some(done))."
-        case "new_folder": text = out["made"] as? Bool == true ? "Made the folder in \(at)." : "The folder is not in \(at): look at Finder."
+        case "new_folder": text = out["made"] as? Bool == true ? "Made the folder in \(at)." : "The folder is not in \(at): look at \(localWords("Finder"))."
         default:
             let gone = out["gone"] as? [String] ?? []
-            text = "Moved \(count(gone.count)) from \(at) to the Trash: \(some(gone)). They can be put back from it."
+            text = "Moved \(count(gone.count)) from \(at) to \(localWords("the Trash")): \(some(gone)). They can be put back from it."
         }
         if let failed = out["failed"] as? [String], !failed.isEmpty { text += "\nNot done: \(failed.prefix(10).map(line).joined(separator: "; "))" }
         return text

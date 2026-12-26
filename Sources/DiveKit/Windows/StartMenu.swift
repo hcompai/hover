@@ -32,6 +32,11 @@
                 guard parts.count == 3, !parts[0].isEmpty, !parts[1].isEmpty else { return nil }
                 // Help pages, websites and uninstallers are in the menu too.
                 let target = parts[2].lowercased()
+                if parts[1] == "Microsoft.Windows.Explorer" { return App(name: parts[0], id: parts[1], program: NSWorkspace.explorer) }
+                // Shortcuts to a folder open it with Explorer.
+                if target.hasSuffix("\\explorer.exe") { return nil }
+                // Some of Windows' own have a number for a target, and no program.
+                if target.hasPrefix("::{") { return App(name: parts[0], id: parts[1], program: "") }
                 guard target.isEmpty ? parts[1].contains("!") || !parts[1].lowercased().contains("://") : target.hasSuffix(".exe") || target.hasSuffix(".msc")
                 else {
                     return nil
@@ -98,6 +103,15 @@
             guard let url = resolve(query) else { throw InputError("No installed app matches \"\(query)\".") }
             let name = displayName(url), before = NSWorkspace.shared.frontmostApplication?.processIdentifier
             var wanted: (NSRunningApplication) -> Bool = { $0.processIdentifier != before }
+            if StartMenu.app(url)?.program == NSWorkspace.explorer {
+                // It always runs, for the taskbar and the desktop: what is asked for is a window with a folder.
+                for i in 0..<60 {
+                    if NSWorkspace.shared.showsFolder { return "\(name) is frontmost" }
+                    if i % 30 == 0 { NSWorkspace.shared.showFolder() }
+                    try await Task.sleep(nanoseconds: 100_000_000)
+                }
+                return "\(name) launched but is not frontmost yet"
+            }
             if let app = StartMenu.app(url), app.program.isEmpty, let open = NSRunningApplication.running(app: app.id) {
                 // Opened again, it would only get another window.
                 open.activate()

@@ -98,6 +98,7 @@
             ("a Mac application", "an application"), ("user's Mac", "user's Windows PC"), ("their Mac", "their Windows PC"),
             ("the Mac's", "the PC's"), ("this Mac", "this PC"), ("The Mac", "The PC"), ("the Mac", "the PC"), ("another Mac", "another PC"),
             ("Le Mac", "Le PC"), ("ce Mac", "ce PC"), ("le Dock", "la barre des tâches"), ("the Dock", "the taskbar"),
+            ("(Recents, AirDrop, a search, a dialog)", "(Home, This PC, a search, a dialog)"),
             ("Control Center or System Settings", "Settings"), ("System Settings", "Settings"), ("Spotlight", "the Start menu"),
             ("macOS", "Windows"), ("the Trash", "the Recycle Bin"), ("Finder", "File Explorer"), ("⌘⇧.", "Ctrl+Shift+."), ("⌃⌘H", "Ctrl+Win+J"),
             ("⌃H", "Ctrl+Win+H"), ("Stopped from the Dock", "Stopped from the menu"),
