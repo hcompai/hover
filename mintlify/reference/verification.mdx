@@ -1,0 +1,81 @@
+---
+title: "How Hover checks its work"
+sidebarTitle: "Verification"
+description: "Native control checks, guarded writes, task reminders and the outcome verifier."
+icon: "list-check"
+---
+
+Holo decides from screenshots. Around each decision, Hover adds checks that run on the Mac or in a separate Holo call.
+
+## Native controls under a click
+
+During a desktop task Hover checks the native macOS Accessibility control under a proposed click when one is available.
+The first lookup overlaps local text recognition. After the pointer moves and any confirmation finishes, the same control
+must still be there.
+
+A correction can target a unique nearby control with the requested label in the same window. Hover checks the corrected
+coordinates, including the risk assessment and final identity check. Custom canvases and other areas without supported
+controls keep the visual path. A reference such as “this button” or “cette case” can include the label under the pointer
+from the current app.
+
+Launch with `-hybridControls NO` to disable this additional desktop check.
+See [the repeatable native and model checks](https://github.com/hcompai/hover/blob/main/bench/hybrid/README.md) for
+measurements and limits.
+
+### Background Task… planner
+
+The optional checkbox exception applies only to a unique, explicitly named checkbox with a known state, a matching single
+instruction in English, and strong model evidence. The option starts off for every task. Text edits and ordinary buttons
+always need review. The planner has no global keyboard, clipboard, pointer or screenshot tools. If it loses track of the
+window, finds an ambiguous control or cannot observe an effect, it stops. An app may itself open a dialog or come to the
+front.
+
+## Task reminders
+
+Each decision after the first receives a short task reminder with the remaining context, the latest user correction, the
+step count and the previous action's status. The reminder is added only to the outgoing observation. A new task has its
+own state. The reminder uses no additional model call.
+
+## Writes
+
+Foreground writes use the active app and the editable Accessibility element. A change of field or window interrupts input.
+An unreadable or conflicting destination can prevent typing, including in custom editors that do not expose an editable
+field.
+
+- In a browser page, or the window of an app built on Chromium (Spotify, Slack, Notion), that cannot be read, and in
+  Google Docs, Slides and Sheets, which draw their own text, `write` types at the caret after Hover's own click in the page.
+  The model is told that the text could not be read back. Replacing the whole text there is refused.
+- Nothing is ever typed in a password field.
+- The local driver compares the expected text and the observed value, then checks again before a requested Return. It
+  never automatically repeats an unconfirmed edit. A matching value does not confirm submission.
+- In a chat or a comment, where Return sends, the lines of a text are separated with Shift+Return, so it stays one message.
+- For a native switch Hover also reads its state after the click.
+- Zoom and drag require a fresh view before the next dependent action.
+
+Pasting is recognised for ⌘V, with Shift or Option too, and for a click on a control named Paste or Coller.
+
+## The outcome verifier
+
+A separate Holo call checks the requested outcome against the latest screenshot, the previous screen when available, and
+task-local observations. It runs before recognized conditional decisions and at the end of a task with flagged actions,
+edits or sensitive shortcuts.
+
+- Conversation, ordinary navigation, scrolling and verified typing into recognized search fields skip that final check.
+- Unconfirmed writes, unreadable switch changes and spatial actions with no observed effect can also trigger it.
+- A verifier can only classify evidence. It has no desktop controls. A missing verdict or a changed frame withholds
+  confirmation.
+- An action whose conditions are not confirmed is not executed. Holo can look again, take another step or report the
+  blocker.
+- The task stops after four unconfirmed checks in a row, or eight on a screen that keeps changing.
+
+This adds inference time and uses the configured Holo service. Local shortcuts and direct questions without actions keep
+their existing paths.
+
+## Limits
+
+The model derives task-specific decisions from the request and visible evidence. Repeated work uses the same tools and
+verifier as other tasks. Vision retains earlier screen text and a bounded sequence of recent changes. Observations can be
+truncated, stale or inaccurate. They cannot establish an exhaustive count or prove that a remote change succeeded. The user
+must specify any consequential choice, including consent. The banner detector is available for diagnostics only.
+
+See the [verification tests](https://github.com/hcompai/hover/blob/main/bench/steps/README.md#checking-outcomes).

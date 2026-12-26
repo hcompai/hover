@@ -1,0 +1,111 @@
+---
+title: "Build from source"
+description: "Build Hover, try a change on a real task, and set up signing so macOS keeps its permissions."
+icon: "hammer"
+---
+
+Use an Apple Silicon Mac with the Command Line Tools and a macOS 26 SDK. The app targets macOS 14 and later. You can also
+build on a newer Mac and copy `build/Hover.app` to a Mac running macOS 14 or 15.
+
+```bash
+git clone https://github.com/hcompai/hover.git
+cd hover
+scripts/build.sh --run
+```
+
+If you already have a checkout, run just the last command from its root. It closes any running Hover instance before
+launch. Omit `--run` to build only.
+
+<Tip>
+  Before your first build, run `scripts/signing.sh` once so that macOS keeps Hover's permissions across rebuilds
+  ([details](#toolchain-and-signing)).
+</Tip>
+
+| Command | Result |
+| --- | --- |
+| `scripts/dev.sh` | Try a change on a real task ([details](#try-a-change)) |
+| `scripts/test.sh` | Run local self-tests and replay the regression suite ([testing](/develop/testing)) |
+| `scripts/lint.sh` | Check Swift, Python and JavaScript formatting |
+| `scripts/dmg.sh` | Package `dist/Hover.dmg` with `uv` |
+
+## Try a change
+
+```bash
+scripts/dev.sh                                            # build and open Hover
+scripts/dev.sh "Open example.com and tell me its title"   # build, run the task for real, report, quit
+```
+
+It is Hover itself, in a debug build, with the settings, keys and permissions it already has. The menu of its icon in the
+menu bar starts with the branch it was built from.
+
+With a task, Hover works on your screen, with your pointer. The script then prints each action with its time and writes a
+page with the screenshots. Everything goes to `build/Dev/`, which is git-ignored: requests, answers and screenshots of your
+screen.
+
+One Hover runs at a time. If the one that is open is not from this worktree, `scripts/dev.sh` and `scripts/build.sh --run`
+stop and say which branch it is; `--take` quits it. To measure speed, use `scripts/build.sh`: a debug build is slower.
+
+## Toolchain and signing
+
+`scripts/compile.sh` calls `swiftc` with the newest installed macOS 26 SDK by default. It uses every core.
+`scripts/compile.sh debug` recompiles only the files that changed.
+
+| Variable | Effect |
+| --- | --- |
+| `HOVER_SDK` | Override the SDK. A macOS 27 SDK requires Swift 6.4 |
+| `HOVER_MACOS=26.0` | Target only macOS 26 and later |
+| `HOVER_NO_ELEVENLABS_CLI=1` | Offline build with manual speech keys |
+
+The build looks for an Apple Development identity, then a local identity in `.signing/`. With neither available, it signs
+ad hoc: the signature changes with the code, so macOS may ask for Accessibility and Screen Recording again after a rebuild.
+You do not need H's Developer ID certificate for development.
+
+`scripts/signing.sh` creates the local identity once per Mac. Its keychain is shared, and the password is in `.signing/`,
+which is git-ignored. Worktrees use the one of the main checkout; a separate clone needs a copy:
+
+```bash
+cp -Rp /path/to/first/checkout/.signing .
+```
+
+The last line of the build shows which identity it used. `signed: -` means ad hoc. macOS may ask for permissions once more
+when you switch identities.
+
+Every build uses the hardened runtime with the entitlements in `Resources/Hover.entitlements`.
+
+### Downloaded dependencies
+
+The first packaged build downloads the official Apple Silicon ElevenLabs CLI. The build verifies the pinned archive against
+its SHA-256 digest, includes its MIT license and signs the helper before signing Hover. Swift compilation and offline tests
+require no CLI download. The first build also downloads Sparkle, checked in the same way (`scripts/sparkle.sh`). A build
+that H does not sign has no update feed: it never replaces itself.
+
+The CLI runs with an isolated home directory and no inherited credentials. Its session lives in the Vault between calls.
+During login and refresh, the CLI uses a private temporary directory (0700) and a session file (0600). Hover removes that
+directory when the operation ends. Each Scribe WebSocket receives a fresh
+[single-use token](https://elevenlabs.io/docs/api-reference/tokens/create). When updating the CLI, verify its storage
+format and browser permissions as well as the token command.
+
+### Lint
+
+`scripts/lint.sh` uses swift-format from the Swift toolchain (`.swift-format`), ruff through `uvx` or `pipx` (`ruff.toml`)
+and Prettier through `npx` (`bench/general/.prettierrc.json`), each at a pinned version. `scripts/lint.sh --fix` applies
+the style.
+
+## Keys for development
+
+**Sign in with H** uses the desktop authorization flow with PKCE and a temporary loopback callback. Only the issued H
+Models key is stored in the Vault. The portal session lasts for the sign-in attempt.
+
+For local development, the app also looks for `HOLO_API_KEY` or `HAI_API_KEY` in the environment or a `.env.holo` file
+after checking the Vault. The benchmark skips the Vault. Copy
+[`.env.example`](https://github.com/hcompai/hover/blob/main/.env.example) to `.env.holo`, never commit it.
+
+## Preview the setup window
+
+```bash
+HOVER_PREVIEW=1 scripts/build.sh                                   # separate bundle id, no hover:// links
+build/Hover.app/Contents/MacOS/Hover --snapshot-setup /tmp/shots   # every page, light and dark, as PNG
+open -n build/Hover.app --args -setupOnly YES                      # the setup window alone
+```
+
+`open -g hover://permissions` writes what macOS really grants to `~/Library/Logs/Hover/permissions.json`.

@@ -1,0 +1,64 @@
+---
+title: "Hands-free and turn detection"
+sidebarTitle: "Hands-free"
+description: "How Hover decides a sentence was meant for it, when your turn ends, and the optional local speech models."
+icon: "ear-listen"
+---
+
+## Hands-free checks
+
+On hosted H, a model checks whether a sentence was directed at Hover. The app can prepare a response while it waits. A
+failed check drops that turn.
+
+- For a minute after Hover asks you something, the check also gets that question, so a short answer such as a name counts.
+- Sentences begun in the first 30 seconds after you open the microphone skip it: you have just turned to Hover.
+- Push-to-talk, explicit wake word mode and self-hosted models skip this extra call.
+- Stop remains immediate.
+
+If the connection to the speech service was lost, Hover connects again and sends the recording of what you just said; it
+reports an error only when that fails too. Speech hints use built-in terms and vocabulary you supply.
+
+The `addressedCheck` and `addressedThreshold` preferences control this check. [All preferences](/reference/configuration#speech).
+
+## The end of your turn
+
+The end of a spoken turn is soft. Holo starts on the request at once, but its first action waits `turnSettleMs` (400 ms,
+less than Holo's usual time to a first action). If you speak again before that, the call is dropped and the next words join
+the request; a cough or a click puts the request back as it was.
+
+On 80 human clips of the Smart Turn test set replayed through `hover-bench --ears`, this cuts requests split in two from
+15 to 5 without the models below, and with Silero and Smart Turn ends finished requests about 0.17 s sooner (median) with
+7 split against 15.
+
+## Experimental speech detection
+
+Both models run locally and are off by default. Enable either independently and restart Hover. Each installer converts
+published weights to Core ML, checks the output and installs the model under `~/.cache`. If the model is missing or fails
+to load, the usual speech filter and timing still work. Transcription follows the [speech engine](/speech/engines)
+selected.
+
+<AccordionGroup>
+  <Accordion title="Silero VAD: filter out music and sustained sounds" icon="filter">
+    [Silero VAD](https://github.com/snakers4/silero-vad) (MIT) can filter out music and other sustained sounds. It checks
+    every 32 ms, with a threshold of 0.6 for speech and 0.45 for continuing speech. Hover still checks loudness and onset
+    time.
+
+    ```bash
+    uv run scripts/silero-vad.py
+    defaults write io.holodive.agent sileroVAD -bool YES
+    ```
+  </Accordion>
+  <Accordion title="Smart Turn: tell finished requests from unfinished ones" icon="hourglass-half">
+    [Smart Turn v3.2](https://github.com/pipecat-ai/smart-turn) (BSD 2-Clause) uses intonation and pace to tell finished
+    requests from unfinished ones without Scribe. The usual 550 ms pause becomes 1.1 s when the request sounds unfinished
+    and 350 ms when it sounds finished, unless its last words call for more (“and”, “the”, “uh”). Requests under 0.7 s keep
+    their original timing. Check `smartTurn` in the task log to review predictions.
+
+    ```bash
+    uv run scripts/smart-turn.py
+    defaults write io.holodive.agent smartTurn -bool YES
+    ```
+  </Accordion>
+</AccordionGroup>
+
+To disable either option, repeat its `defaults write` command with `NO` and restart the app.

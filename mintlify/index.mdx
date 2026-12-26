@@ -1,0 +1,75 @@
+---
+title: "Hover"
+sidebarTitle: "Introduction"
+description: "Control your Mac by voice or text. Hover uses Holo models to answer questions about your screen, click and type."
+icon: "arrow-pointer"
+---
+
+Hover is a Mac app that does what you ask on your screen. Press <kbd>⌃</kbd> <kbd>H</kbd>, say “What are the main points
+on this page?” or “Open Calendar and tell me when the next meeting starts”, and Hover looks at the screen, clicks and
+types until it is done. Talk or type in English, French or [another language](/speech/languages): there is nothing to set.
+
+<CardGroup cols={2}>
+  <Card title="Install and first task" icon="rocket" href="/quickstart">
+    From the download to your first request in a few minutes.
+  </Card>
+  <Card title="Talk and type" icon="microphone" href="/guide/talk-and-type">
+    Shortcuts, the orb, correcting a task and taking over.
+  </Card>
+  <Card title="What Hover asks first" icon="shield-check" href="/safety/guardrails">
+    Send, delete, buy, publish: Hover stops and waits for your yes.
+  </Card>
+  <Card title="Work in the background" icon="layer-group" href="/guide/background">
+    Let Hover work in one app while you keep the pointer.
+  </Card>
+</CardGroup>
+
+## What you need
+
+- An **Apple Silicon Mac running macOS 14 or later**.
+- An [H account](https://platform.hcompany.ai) with access to H Models.
+- Optionally, an ElevenLabs or Gradium account for speech. Without one, Hover can download a free voice model that keeps
+  your audio on your Mac.
+
+## How it works
+
+Hover sends your request and screenshots of your screen to a Holo model, Holo 4 27B by default
+([models and endpoints](/reference/models)). Holo answers with actions (click, type, scroll, press keys), which Hover
+runs on your Mac with the Accessibility and Screen Recording permissions you granted. After each action Hover looks at the
+screen again, until the task is done or it needs you.
+
+<Warning>
+  Hover acts on your desktop. Keep sensitive windows out of view and supervise the task. Password managers, private
+  windows and a list of bank, tax and health record sites are [hidden from Holo](/safety/privacy#hidden-from-holo).
+</Warning>
+
+You stay in control:
+
+- **Your hand wins.** Move the pointer, scroll, click or type and the task pauses at once. Two seconds after you let go,
+  Hover looks at the screen again and goes on.
+- **It asks first.** Before anything that cannot be undone or that reaches other people, Hover says what it is about to
+  do and waits for your yes. [What asks and what does not](/safety/guardrails).
+- **Stop at any time.** <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>.</kbd>, or <kbd>Esc</kbd> twice, stops the task.
+
+## Explore
+
+<CardGroup cols={3}>
+  <Card title="Speech" icon="waveform-lines" href="/speech/engines">
+    ElevenLabs, Gradium, or a model on your Mac.
+  </Card>
+  <Card title="Configuration" icon="sliders" href="/reference/configuration">
+    Every preference you can set from Terminal.
+  </Card>
+  <Card title="Sites and apps" icon="globe" href="/reference/sites">
+    Where Hover was tried, and what is tailored.
+  </Card>
+  <Card title="Privacy" icon="eye-slash" href="/safety/privacy">
+    What each mode sends, and what stays on your Mac.
+  </Card>
+  <Card title="Build from source" icon="hammer" href="/develop/build">
+    Build, try a change on a real task, run the tests.
+  </Card>
+  <Card title="Benchmarks" icon="gauge-high" href="/develop/benchmarks">
+    Measure a change against recorded tasks and models.
+  </Card>
+</CardGroup>

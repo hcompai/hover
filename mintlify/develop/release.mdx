@@ -1,0 +1,42 @@
+---
+title: "Release"
+description: "Sign, notarize and publish Hover.dmg, which sends the update to every Hover from 0.1.7 on."
+icon: "box-archive"
+---
+
+<Steps>
+  <Step title="Raise the version">
+    Raise the version in `scripts/build.sh` and merge it.
+  </Step>
+  <Step title="Run the Release workflow">
+    Run the **Release** workflow on `main` with the new tag. It signs and notarizes `Hover.dmg` and drafts a release.
+
+    ```bash
+    gh workflow run release.yml --ref main -f tag=v0.1.7
+    ```
+  </Step>
+  <Step title="Publish the release">
+    Write its notes and publish it. Publishing it is what sends the update: every Hover from 0.1.7 on reads `appcast.xml`
+    in the latest release, then installs its `Hover.dmg` ([Sparkle](https://sparkle-project.org)). Keep both files in the
+    release.
+  </Step>
+</Steps>
+
+- A tag with a dash, such as `v0.1.8-preview`, makes a pre-release: nobody is updated to it.
+- Without a tag, the workflow only keeps the notarized `Hover.dmg` and its `appcast.xml` in its artifacts.
+
+## Secrets
+
+The certificate and the notary key are secrets of the `release` environment, which only `main` can use:
+`DEVELOPER_ID_P12_BASE64`, `DEVELOPER_ID_P12_PASSWORD`, `NOTARY_KEY_P8`, `NOTARY_KEY_ID` and `NOTARY_ISSUER_ID`.
+
+## Package on your Mac
+
+Import the Developer ID certificate into your keychain, save the notary key once, then build:
+
+```bash
+xcrun notarytool store-credentials hover-notary --key AuthKey.p8 --key-id KEY_ID --issuer ISSUER_ID
+HOVER_SIGN_IDENTITY="Developer ID Application: …" HOVER_NOTARY_PROFILE=hover-notary scripts/dmg.sh
+```
+
+The packaging script checks for bundled `.env` files and likely API keys before creating the installer.

@@ -1,0 +1,44 @@
+---
+title: "Answers and conversations"
+sidebarTitle: "Answers"
+description: "Where Hover's answers appear, how to read them again, and how a request continues the conversation."
+icon: "message-lines"
+---
+
+“Open Calendar” finishes silently. “Open Calendar and tell me when the next meeting starts” also shows an answer near the
+bottom of the display. This works in the [background](/guide/background) too.
+
+## Reading an answer
+
+- The caption shows up to eight lines, lets clicks pass through and opens clear of the pointer.
+- Titles, lists, bold and code are formatted.
+- Rest the pointer on it to read the whole answer (scroll a very long one); it stays until you move away. Its cross
+  closes it.
+- Direct answers can appear as Holo writes them. Verified answers appear after the [check](/reference/verification).
+
+Click the orb to revisit an answer after it fades: the last request is on top, and the two answers before it are one click
+away. Hover keeps them in memory only, until it quits.
+
+<Tip>
+  Turn on **Reduce Motion** in macOS to disable the typing effect and the animations. Progress, errors and confirmation
+  prompts remain visible.
+</Tip>
+
+## Continuing a conversation
+
+A request made within five minutes of the last reply continues the conversation, typed or spoken: ask “When is my next
+meeting with Camille?”, then say “Move it to Friday”.
+
+Later, or after you stop a task, Hover starts afresh, unless you are answering a question it asked.
+
+## Spoken replies
+
+Hover replies in the language of your request, whatever the language of the screen. To hear answers aloud, turn on
+`voiceReplies` (the microphone is muted meanwhile):
+
+```bash
+defaults write io.holodive.agent voiceReplies -bool YES
+```
+
+`speechLocale` sets the regional voice that reads English replies, `en-US` by default.
+[All preferences](/reference/configuration).

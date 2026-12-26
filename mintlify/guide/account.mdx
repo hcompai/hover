@@ -1,0 +1,57 @@
+---
+title: "Account, updates and uninstall"
+sidebarTitle: "Account and updates"
+description: "Your H connection and keys, automatic updates, and removing Hover completely."
+icon: "user-gear"
+---
+
+## Your H connection
+
+- **Sign in with H** uses H’s European portal. If you already have a key, Hover keeps using it.
+- Hover sends screenshots to H’s European server if your account has access to it, otherwise to the one in the US. When
+  the European one fails or is too slow, Hover uses the US one for ten minutes, without a message. If H can’t be reached
+  at all, Hover says so.
+- When Holo has not answered after ten seconds, or turns a request down because it is too busy, the orb says so while
+  Hover waits. If no answer comes, Hover stops and asks you to try again in a moment.
+- If the orb asks you to sign in, click it to open **Vault**.
+
+### Keys
+
+Keys are in `~/Library/Application Support/io.holodive.agent/vault.sealed`, encrypted for this Mac. Only your macOS user
+can read the file. Hover no longer uses Keychain: sign in once more after updating from 0.1.4 or earlier.
+
+- To enter a key yourself, choose **Advanced**, paste the key and click **Save**.
+- If your organization restricts key creation or H cannot determine which organization to use, choose **Advanced** and
+  use a key from the right organization.
+- **Disconnect** removes the key from this Mac. To revoke the key on H too, use
+  [Manage keys](https://platform.hcompany.ai/settings/api-keys). Keys created by the app start with `Hover - `.
+- An environment key remains available until you remove it from its source.
+
+## Updates
+
+Hover updates itself. It asks GitHub for the latest version when it opens, then once a day, and downloads it in the
+background. Without an answer, it tries again an hour later.
+
+The new version is installed when you quit Hover. To have it at once, choose **Restart to Update** in the Hover menu,
+under Hover’s arrow in the menu bar, or in **Settings… → Permissions**. Hover never restarts on its own.
+
+- **Check for Updates…**, in the same menus, asks right away.
+- To stop the daily check and the downloads, turn off **Automatic updates** in **Settings… → Permissions**.
+- Hover installs only a version signed by H.
+
+<Note>
+  Up to 0.1.6, Hover cannot update itself: download [the latest version](https://github.com/hcompai/hover/releases/latest)
+  once, quit Hover and drag the new one into Applications.
+</Note>
+
+Opening a second copy brings the running app to the front.
+
+## Uninstall
+
+Choose **Hover → Uninstall Hover…**. It deletes your keys, settings, app preferences, logs and the voice model, removes
+Hover's permissions and moves the app to the Trash.
+
+<Warning>
+  If you only drag Hover to the Trash, your keys, settings, logs and the voice model stay on your Mac: macOS does not tell
+  Hover.
+</Warning>

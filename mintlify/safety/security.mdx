@@ -1,0 +1,45 @@
+---
+title: "Report a vulnerability"
+sidebarTitle: "Security"
+description: "How to report a security problem in Hover, and what we want to hear about."
+icon: "bug"
+---
+
+Hover sees your screen, hears your requests, and clicks and types on your Mac. A security problem in it can expose what is
+on screen or make it act where it should not, so reports need private handling.
+
+<Warning>Do not open a public issue or pull request for a security problem.</Warning>
+
+<CardGroup cols={2}>
+  <Card title="Email" icon="envelope" href="mailto:compliance@hcompany.ai">
+    compliance@hcompany.ai
+  </Card>
+  <Card title="Private security advisory" icon="github" href="https://github.com/hcompai/hover/security/advisories/new">
+    Open one on GitHub
+  </Card>
+</CardGroup>
+
+Include the Hover version (**Hover → About Hover**), your macOS version, the steps to reproduce, the impact, and a proof of
+concept when possible. For a question about your personal data, write to
+[privacy@hcompany.ai](mailto:privacy@hcompany.ai).
+
+Only the latest release gets security fixes.
+
+## What we want to hear about
+
+- A web page, document, message or link that makes Hover act without the user's request, or skip a confirmation.
+- Screen content, audio or keys that leave the Mac when Hover says they stay.
+- A window on the **Hidden from Holo** list that still reaches a screenshot.
+- A way for another program or account on the Mac to read Hover's keys.
+- A problem in how the app is signed, packaged or updated.
+
+A model that misreads a screen or clicks the wrong thing with no attacker involved is a bug: open a
+[normal issue](https://github.com/hcompai/hover/issues).
+
+## The security boundary
+
+- [What leaves the Mac, and what stays](/safety/privacy).
+- [What Hover asks before it acts](/safety/guardrails), and its [limits](/safety/guardrails#limits).
+- **The app.** Releases are signed with H's Developer ID (H.AI, team CJN92527WY), notarized by Apple and run with the
+  hardened runtime. Hover asks macOS for Accessibility, Screen Recording and Microphone access. It installs an update
+  only if it is signed by H like the one you have.

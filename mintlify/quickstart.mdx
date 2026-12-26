@@ -1,0 +1,87 @@
+---
+title: "Install and first task"
+sidebarTitle: "Quickstart"
+description: "Install Hover, grant its permissions, connect your H account and run your first task."
+icon: "rocket"
+---
+
+You need an **Apple Silicon Mac running macOS 14 or later** and an [H account](https://platform.hcompany.ai) with access
+to H Models.
+
+<Steps>
+  <Step title="Install Hover">
+    Open [Hover.dmg](https://github.com/hcompai/hover/releases/latest/download/Hover.dmg) and drag Hover into
+    Applications. The app is signed by H and notarized by Apple; confirm if macOS says that it was downloaded from the
+    internet.
+
+    <Note>
+      Coming from HoloPrime? Hover was called HoloPrime. Quit HoloPrime, delete it from Applications and open Hover:
+      settings, Vault keys and saved notes carry over. If macOS asks for the permissions again, grant them to Hover.
+    </Note>
+  </Step>
+  <Step title="Accept the terms">
+    In **Privacy**, read what Hover sends and how long it is kept, and accept the terms. Hover does not look at your
+    screen or listen before that.
+  </Step>
+  <Step title="Grant access">
+    In **Permissions**, grant:
+
+    - **Accessibility**, for clicks and typing;
+    - **Screen Recording**, for screen capture;
+    - **Microphone**, for voice input.
+
+    Drag Hover from the setup card into the corresponding list if needed. Reopen Hover when prompted to apply Screen
+    Recording.
+  </Step>
+  <Step title="Connect your H account">
+    Choose **Account → Sign in with H** and continue with Google in your browser, then return to Hover. The app creates a
+    dedicated key for your H organization and saves it on your Mac. Choose **Continue**.
+
+    To use a key you already have, choose **Advanced**, paste it and click **Save**.
+    [Managing your H connection](/guide/account#your-h-connection).
+  </Step>
+  <Step title="Choose how Hover hears you">
+    In **Voice**, choose one:
+
+    - **Download** the voice model to keep your audio on your Mac: free, no account, 483 MB, ten languages. You can go on
+      while it downloads.
+    - **Connect ElevenLabs**, or paste your own key, to talk in any of 15 languages.
+
+    [Speech engines](/speech/engines) compares them.
+  </Step>
+  <Step title="Start talking">
+    Choose **Start talking** and say what you need. While the voice model still downloads, the button is **Open Hover**:
+    type with <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>H</kbd> until Hover says that you can talk.
+  </Step>
+</Steps>
+
+## Your first task
+
+1. Open a web page.
+2. Press <kbd>⌃</kbd> <kbd>H</kbd> and ask “What are the main points on this page?”. Pause to send.
+3. Press <kbd>⌃</kbd> <kbd>H</kbd> again to turn off the microphone.
+4. Click the orb to review the task.
+
+The orb starts at the top of the screen; drag it anywhere if it covers something.
+
+| Shortcut | Action |
+| --- | --- |
+| <kbd>⌃</kbd> <kbd>H</kbd> | Start or stop listening |
+| <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>H</kbd> | Type a request |
+| <kbd>⌘</kbd> <kbd>⇧</kbd> <kbd>.</kbd> or <kbd>Esc</kbd> twice | **Stop the task** |
+
+<Tip>
+  Return to **Hover → Settings…** with <kbd>⌘</kbd> <kbd>,</kbd> to review permissions, keys and shortcuts. From any
+  app, click Hover’s arrow at the right of the menu bar to open the **Vault** or **Settings**, type or talk.
+</Tip>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Talk and type" icon="microphone" href="/guide/talk-and-type">
+    Correct a task, ask where it is at, take over.
+  </Card>
+  <Card title="What Hover asks first" icon="shield-check" href="/safety/guardrails">
+    The actions that always wait for your yes.
+  </Card>
+</CardGroup>
