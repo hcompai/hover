@@ -23,17 +23,27 @@ let package = Package(
 
 #if os(Windows)
     // Sources/Windows gives the shared code the Apple modules it imports, over Win32.
-    let system = ["ole32", "oleaut32", "uiautomationcore", "user32", "dwmapi", "version", "shlwapi", "shell32", "advapi32"]
-    package.products = [.library(name: "MacCompat", targets: ["MacCompat"])]
-    package.targets = [
-        .target(name: "Carbon", path: "Sources/Windows/Carbon"),
-        .target(
-            name: "CHoverWin", path: "Sources/Windows/CHoverWin", cxxSettings: [.define("UNICODE"), .define("_UNICODE")],
-            linkerSettings: system.map { .linkedLibrary($0) }),
-        .target(
-            name: "MacCompat", dependencies: ["Carbon", "CHoverWin"], path: "Sources/Windows/MacCompat", swiftSettings: [.swiftLanguageMode(.v5)]),
-        .executableTarget(
-            name: "CompatCheck", dependencies: ["MacCompat"], path: "Tests/Windows/CompatCheck", swiftSettings: [.swiftLanguageMode(.v5)]),
+    let system = ["ole32", "oleaut32", "uiautomationcore", "user32", "dwmapi", "version", "shlwapi", "shell32", "advapi32", "winhttp", "ws2_32"]
+    let apple = [
+        "AppKit", "ApplicationServices", "AudioToolbox", "AVFAudio", "AVFoundation", "CoreAudio", "CoreGraphics", "CoreImage", "CoreMedia", "CoreML",
+        "CoreVideo", "Darwin", "ImageIO", "JavaScriptCore", "NaturalLanguage", "Network", "os", "ScreenCaptureKit", "Security",
+        "UniformTypeIdentifiers", "VideoToolbox", "Vision",
     ]
+    let v5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
+    package.products = [.library(name: "DiveKit", targets: ["DiveKit"])]
+    package.targets =
+        [
+            .target(name: "Carbon", path: "Sources/Windows/Carbon"),
+            .target(
+                name: "CHoverWin", path: "Sources/Windows/CHoverWin", cxxSettings: [.define("UNICODE"), .define("_UNICODE")],
+                linkerSettings: system.map { .linkedLibrary($0) }),
+            .target(name: "MacCompat", dependencies: ["Carbon", "CHoverWin"], path: "Sources/Windows/MacCompat", swiftSettings: v5),
+            .target(
+                name: "CryptoKit", path: "Sources/Windows/Apple/CryptoKit", swiftSettings: v5, linkerSettings: [.linkedLibrary("bcrypt")]),
+            .target(
+                name: "DiveKit", dependencies: ["Carbon", "CryptoKit"] + apple.map { .init(stringLiteral: $0) },
+                exclude: ["Model/MacSeal.swift"], swiftSettings: v5),
+            .executableTarget(name: "CompatCheck", dependencies: ["CryptoKit", "MacCompat"], path: "Tests/Windows/CompatCheck", swiftSettings: v5),
+        ] + apple.map { .target(name: $0, dependencies: ["MacCompat"], path: "Sources/Windows/Apple/" + $0, swiftSettings: v5) }
     package.cxxLanguageStandard = .cxx20
 #endif

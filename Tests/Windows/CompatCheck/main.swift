@@ -5,11 +5,19 @@ import WinSDK
 // What the shared code relies on, checked against the real Windows: run it in a desktop session.
 SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT(bitPattern: -4))  // per monitor, version 2
 
+setvbuf(stdout, nil, _IONBF, 0)
+
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: String) {
     checks += 1
     if !ok { failures += 1 }
     print((ok ? "✓ " : "✗ ") + what)
+}
+
+if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "network" {
+    try await networkChecks(CommandLine.arguments[2])
+    print("\(checks - failures)/\(checks)")
+    exit(failures == 0 ? 0 : 1)
 }
 
 // A number is never taken for a boolean, nor the other way round.
