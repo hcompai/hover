@@ -18,7 +18,7 @@ import WinSDK
         // Windows closes a menu on a click elsewhere only when its owner is in front.
         Foreground.give(to: owner)
         let right = GetSystemMetrics(SM_MENUDROPALIGNMENT) != 0 ? TPM_RIGHTALIGN : TPM_LEFTALIGN
-        let chosen = hv_menu_pick(menu, UINT(right | TPM_NONOTIFY | TPM_RIGHTBUTTON), p.x, p.y, owner)
+        let chosen = hv_menu_pick(menu, UINT(right | TPM_NONOTIFY | TPM_RIGHTBUTTON), p.x, p.y, owner, NSApplication.isDark)
         PostMessageW(owner, UINT(WM_NULL), 0, 0)
         if let before, IsWindow(before), GetForegroundWindow() == owner || GetForegroundWindow() == nil { Foreground.give(to: before) }
         guard chosen > 0, lines.indices.contains(Int(chosen) - 1) else { return }

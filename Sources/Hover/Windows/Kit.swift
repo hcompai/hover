@@ -503,8 +503,8 @@
             (field.isPlaced, field.change, field.submit) = (true, change, submit)
             let ink = enabled ? ink : ink.withAlphaComponent(0.5)
             if field.view.isEditable != enabled { field.view.isEditable = enabled }
-            field.view.typingAttributes = [.font: font, .foregroundColor: ink]
-            field.view.insertionPointColor = ink
+            field.view.typingAttributes[.font] = font
+            field.view.recolor(ink)
             if field.view.string != value {
                 field.view.textStorage?.setAttributedString(NSAttributedString(string: value, attributes: field.view.typingAttributes))
             }

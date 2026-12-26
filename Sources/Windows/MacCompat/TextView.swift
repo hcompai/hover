@@ -81,6 +81,15 @@ open class NSTextView: NSView {
         set(NSRange(location: min(selection.location, count), length: 0), tell: false)
         relaid()
     }
+    /// Another colour for what is typed and for what comes next.
+    public func recolor(_ ink: NSColor) {
+        func parts(_ c: NSColor?) -> [Double] { c.map { [$0.color.r, $0.color.g, $0.color.b, $0.color.a] } ?? [] }
+        guard parts(typingAttributes[.foregroundColor] as? NSColor) != parts(ink) || parts(insertionPointColor) != parts(ink) else { return }
+        (typingAttributes[.foregroundColor], insertionPointColor) = (ink, ink)
+        text.addAttribute(.foregroundColor, value: ink, range: NSRange(location: 0, length: count))
+        layout = nil
+        changed()
+    }
     /// What is drawn: dots for a secret.
     private var shown: NSAttributedString {
         guard isSecret else { return text }

@@ -547,6 +547,15 @@ void hv_frame_wait(void) {
 }
 
 // Swift only sees whether something was chosen, and not what.
-int32_t hv_menu_pick(void *menu, uint32_t flags, int32_t x, int32_t y, void *owner) {
+int32_t hv_menu_pick(void *menu, uint32_t flags, int32_t x, int32_t y, void *owner, bool dark) {
+  // Windows draws the menus of a program in light colours unless told so, by two entries it gives without a name. Without them, light it is.
+  if (HMODULE theme = GetModuleHandleW(L"uxtheme.dll")) {
+    auto prefer = (int(WINAPI *)(int))(void *)GetProcAddress(theme, MAKEINTRESOURCEA(135));
+    auto flush = (void(WINAPI *)())(void *)GetProcAddress(theme, MAKEINTRESOURCEA(136));
+    if (prefer && flush) {
+      prefer(dark ? 2 : 3);  // always dark, always light
+      flush();
+    }
+  }
   return (int32_t)TrackPopupMenuEx((HMENU)menu, flags | TPM_RETURNCMD, x, y, (HWND)owner, nullptr);
 }

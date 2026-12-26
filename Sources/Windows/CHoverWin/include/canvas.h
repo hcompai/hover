@@ -81,7 +81,7 @@ void hv_text_draw(hv_text *text, float x, float y, float opacity);
 void hv_text_free(hv_text *text);
 
 /// Shows a menu and gives back the number of the line chosen, 0 for none.
-int32_t hv_menu_pick(void *menu, uint32_t flags, int32_t x, int32_t y, void *owner);
+int32_t hv_menu_pick(void *menu, uint32_t flags, int32_t x, int32_t y, void *owner, bool dark);
 
 /// Waits for the display's next frame, at most a tenth of a second.
 void hv_frame_wait(void);
