@@ -6,7 +6,8 @@
     @MainActor final class HotKeys {
         /// As the pages and the menus show them.
         static let shown: [([String], String)] = [
-            (["Ctrl", "Win", "H"], "Start or stop listening"), (["Ctrl", "Win", "J"], "Type a request instead"), (["Ctrl", "Shift", "."], "Stop the task (or Esc twice)"),
+            (["Ctrl", "Win", "H"], "Start or stop listening"), (["Ctrl", "Win", "J"], "Type a request instead"),
+            (["Ctrl", "Shift", "."], "Stop the task (or Esc twice)"),
         ]
         private static let talk = 1, type = 2, stop = 10
 
@@ -17,14 +18,25 @@
             taken = []
             // Win+H is Windows' own dictation: Ctrl with it is free.
             if !GlobalKeys.set(Int32(Self.talk), [.control, .windows], key: 0x48, { [weak app] in app?.toggleVoice() }) { taken.append("Ctrl+Win+H") }
-            if !GlobalKeys.set(Int32(Self.type), [.control, .windows], key: 0x4A, { [weak app] in app?.prepare(); app?.orb.toggleTyping() }) { taken.append("Ctrl+Win+J") }
+            if !GlobalKeys.set(
+                Int32(Self.type), [.control, .windows], key: 0x4A,
+                { [weak app] in
+                    app?.prepare(); app?.orb.toggleTyping()
+                })
+            {
+                taken.append("Ctrl+Win+J")
+            }
             GlobalKeys.whenLayoutChanges = { [weak app] in app?.listenForStop() }
         }
         /// Only while there is something to stop: the rest of the time, these keys belong to the programs.
         func listenForStop(_ on: Bool, _ press: @escaping () -> Void) {
             let wanted = on ? Array(Set(StopShortcut.codes(running: true).compactMap(GlobalKeys.number))).sorted().prefix(2) : []
             for i in 0..<2 {
-                if i < wanted.count { GlobalKeys.set(Int32(Self.stop + i), [.control, .shift], key: wanted[i], press) } else { GlobalKeys.remove(Int32(Self.stop + i)) }
+                if i < wanted.count {
+                    GlobalKeys.set(Int32(Self.stop + i), [.control, .shift], key: wanted[i], press)
+                } else {
+                    GlobalKeys.remove(Int32(Self.stop + i))
+                }
             }
         }
     }
@@ -82,7 +94,8 @@
             out.append(NSMenuItem("Type a Request") { [weak self] in self?.openBar() })
             out += windowControls()
             out += [
-                NSMenuItem("Forget This Conversation") { [weak self] in self?.forgetConversation() }, NSMenuItem("Clear Drawings") { [weak self] in self?.clearInk() }, .separator(),
+                NSMenuItem("Forget This Conversation") { [weak self] in self?.forgetConversation() },
+                NSMenuItem("Clear Drawings") { [weak self] in self?.clearInk() }, .separator(),
                 NSMenuItem("Connection Log…") { [weak self] in self?.openLogs() },
                 NSMenuItem("Record Tasks on This PC", on: TaskLog.level == .debug) { [weak self] in self?.toggleRecording() }, .separator(),
                 NSMenuItem("Speech", menu: speechMenu()),
@@ -98,7 +111,10 @@
             var out: [NSMenuItem] = []
             for (code, title) in [("", "Automatic")] + SpokenLanguage.all {
                 let missing = !code.isEmpty && !ScribeLink.enabled && !FinalWords.knows(code)
-                out.append(choice(missing ? title + " (needs ElevenLabs)" : title, on: (SpokenLanguage.chosen ?? "") == code) { [weak self] in self?.hear(language: code) })
+                out.append(
+                    choice(missing ? title + " (needs ElevenLabs)" : title, on: (SpokenLanguage.chosen ?? "") == code) { [weak self] in
+                        self?.hear(language: code)
+                    })
                 if code.isEmpty { out.append(.separator()) }
             }
             return NSMenu(out)

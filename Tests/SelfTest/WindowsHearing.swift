@@ -15,7 +15,9 @@
             let took = Int(Date().timeIntervalSince(start) * 1000)
             let heard = SileroVAD()?.feed(pcm + Data(count: 32_000)).compactMap(\.probability) ?? []
             let speech = heard.count { $0 > SileroVAD.speech }
-            print("\(file.lastPathComponent): \(pcm.count / 32) ms of sound in \(took) ms, \(speech) of \(heard.count) windows are speech, \(heard.last ?? 1) at the end: \(words)")
+            print(
+                "\(file.lastPathComponent): \(pcm.count / 32) ms of sound in \(took) ms, \(speech) of \(heard.count) windows are speech, \(heard.last ?? 1) at the end: \(words)"
+            )
         }
         return 0
     }

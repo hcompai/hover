@@ -18,7 +18,9 @@
 
         /// The number of the choice, nil when the window was closed. `body`: what is under the words, described again at each change.
         /// `field`: the one to type in first.
-        static func ask(_ title: String, _ text: String, width: CGFloat = 440, field: String? = nil, choices: [Choice], body: (() -> Node?)? = nil) async -> Int? {
+        static func ask(_ title: String, _ text: String, width: CGFloat = 440, field: String? = nil, choices: [Choice], body: (() -> Node?)? = nil) async
+            -> Int?
+        {
             open?.finish(nil)
             return await withCheckedContinuation { waiting in
                 let dialog = Dialog(title, text, width: width, field: field, choices: choices, body: body)
@@ -27,7 +29,9 @@
                 NSApp?.modalWindow = dialog.window
             }
         }
-        static func tell(_ title: String, _ text: String) async { _ = await ask(title, text, choices: [Choice(title: "OK", look: .primary, isDefault: true, isCancel: true)]) }
+        static func tell(_ title: String, _ text: String) async {
+            _ = await ask(title, text, choices: [Choice(title: "OK", look: .primary, isDefault: true, isCancel: true)])
+        }
 
         private init(_ title: String, _ text: String, width: CGFloat, field: String?, choices: [Choice], body: (() -> Node?)?) {
             window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: width, height: 200), styleMask: [.titled, .closable], backing: .buffered, defer: false)
@@ -36,17 +40,24 @@
             func page() -> Node {
                 let ready = ProcessInfo.processInfo.systemUptime - began > 1
                 let buttons = choices.enumerated().map { i, choice in
-                    Node.button(choice.title, choice.look, enabled: ready || !choice.waits, isDefault: choice.isDefault, isCancel: choice.isCancel) { [weak self] in self?.finish(i) }
+                    Node.button(choice.title, choice.look, enabled: ready || !choice.waits, isDefault: choice.isDefault, isCancel: choice.isCancel) {
+                        [weak self] in self?.finish(i)
+                    }
                 }
                 return Node.column(
                     14, .start,
-                    [.text(title, 17, .semibold), text.isEmpty ? nil : .text(text, 13, .regular, \.soft), body?(), Node.row(18, .middle, [.space] + buttons.reversed()).pad(top: 6)]
+                    [
+                        .text(title, 17, .semibold), text.isEmpty ? nil : .text(text, 13, .regular, \.soft), body?(),
+                        Node.row(18, .middle, [.space] + buttons.reversed()).pad(top: 6),
+                    ]
                 ).pad(24, 22)
             }
             board.page = { [weak self] in
                 let page = page(), height = page.size(width).height
                 // It grows with what it holds.
-                if let self, abs(window.frame.height - height) > 0.5 { DispatchQueue.main.async { self.window.setContentSize(CGSize(width: width, height: height)) } }
+                if let self, abs(window.frame.height - height) > 0.5 {
+                    DispatchQueue.main.async { self.window.setContentSize(CGSize(width: width, height: height)) }
+                }
                 return page
             }
             board.onEscape = { [weak self] in self?.finish(nil) }
@@ -77,7 +88,8 @@
             Task {
                 guard !task.tooLong else {
                     await Dialog.tell(
-                        "A link wrote this task", "It is too long to review here (\(task.text.count) characters, at most \(LinkTask.limit)), so Hover did not open it.")
+                        "A link wrote this task",
+                        "It is too long to review here (\(task.text.count) characters, at most \(LinkTask.limit)), so Hover did not open it.")
                     return answered(false)
                 }
                 let answer = await Dialog.ask(
@@ -113,7 +125,9 @@
                     menu: NSMenu([
                         NSMenuItem("Show Code…") {
                             Task {
-                                _ = await Dialog.ask(tool.name, tool.description, width: 580, choices: [Dialog.Choice(title: "Close", look: .quiet, isCancel: true)]) {
+                                _ = await Dialog.ask(
+                                    tool.name, tool.description, width: 580, choices: [Dialog.Choice(title: "Close", look: .quiet, isCancel: true)]
+                                ) {
                                     Node.scroll("code", height: 320, Node.words({ styled(tool.code, H.mono(12), $0.ink) }).pad(14, 12).wide).panel(10)
                                 }
                             }
@@ -150,9 +164,15 @@
             }
             return NSMenu(
                 [
-                    NSMenuItem("Private Browser Windows", on: Preferences.hidePrivateWindows) { [weak self] in Preferences.hidePrivateWindows.toggle(); self?.buildMenu() },
-                    NSMenuItem("Notifications and Widgets", on: Preferences.hideNotifications) { [weak self] in Preferences.hideNotifications.toggle(); self?.buildMenu() },
-                    NSMenuItem("Websites", menu: NSMenu(sites + (sites.isEmpty ? [] : [.separator()]) + [NSMenuItem("Hide Another Website…") { [weak self] in self?.hideSite() }])),
+                    NSMenuItem("Private Browser Windows", on: Preferences.hidePrivateWindows) { [weak self] in
+                        Preferences.hidePrivateWindows.toggle(); self?.buildMenu()
+                    },
+                    NSMenuItem("Notifications and Widgets", on: Preferences.hideNotifications) { [weak self] in
+                        Preferences.hideNotifications.toggle(); self?.buildMenu()
+                    },
+                    NSMenuItem(
+                        "Websites",
+                        menu: NSMenu(sites + (sites.isEmpty ? [] : [.separator()]) + [NSMenuItem("Hide Another Website…") { [weak self] in self?.hideSite() }])),
                     .separator(),
                 ] + apps + (apps.isEmpty ? [] : [.separator()]) + [NSMenuItem("Hide Another App…") { [weak self] in self?.hideApp() }])
         }
@@ -168,8 +188,15 @@
             Task {
                 var typed = ""
                 let answer = await Dialog.ask(
-                    "Hide a website from Holo", "While one of its pages is open, Holo cannot see or use that browser window.", field: "site", choices: [.yes("Hide"), .no()]
-                ) { .field("site", typed, hint: "mybank.com", label: "Website", change: { typed = $0; Dialog.refresh() }, submit: { Dialog.pressDefault() }) }
+                    "Hide a website from Holo", "While one of its pages is open, Holo cannot see or use that browser window.", field: "site",
+                    choices: [.yes("Hide"), .no()]
+                ) {
+                    .field(
+                        "site", typed, hint: "mybank.com", label: "Website",
+                        change: {
+                            typed = $0; Dialog.refresh()
+                        }, submit: { Dialog.pressDefault() })
+                }
                 guard answer == 0 else { return }
                 guard var site = HiddenSites.host(of: typed) else { return await Dialog.tell("Hover", "This is not a website address.") }
                 if site.hasPrefix("www.") { site.removeFirst(4) }
@@ -187,15 +214,28 @@
                 for (id, name) in InstalledApps.all() where known[id] == nil { known[id] = name }
                 let all = known.filter { !HiddenApps.hides($0.key) }.sorted { $0.value.localizedCaseInsensitiveCompare($1.value) == .orderedAscending }
                 let answer = await Dialog.ask(
-                    "Hide an app from Holo", "Its windows are left out of every screenshot, and Holo cannot use them.", field: "app", choices: [.yes("Hide from Holo"), .no()]
+                    "Hide an app from Holo", "Its windows are left out of every screenshot, and Holo cannot use them.", field: "app",
+                    choices: [.yes("Hide from Holo"), .no()]
                 ) {
                     let found = all.filter { search.isEmpty || $0.value.localizedCaseInsensitiveContains(search) }
-                    let rows = found.map { id, name in Node.pick(name, id: id, on: chosen == id) { chosen = id; Dialog.refresh() } }
+                    let rows = found.map { id, name in
+                        Node.pick(name, id: id, on: chosen == id) {
+                            chosen = id; Dialog.refresh()
+                        }
+                    }
                     return .column(
                         10, .start,
                         [
-                            .field("app", search, hint: "Search", label: "Search an app", change: { search = $0; Dialog.refresh() }),
-                            Node.scroll("apps", height: 220, Node.column(0, .start, rows.isEmpty ? [Node.text("No app by that name", 13, .regular, \.faint).pad(12, 10)] : rows).pad(4, 4).wide).panel(10),
+                            .field(
+                                "app", search, hint: "Search", label: "Search an app",
+                                change: {
+                                    search = $0; Dialog.refresh()
+                                }),
+                            Node.scroll(
+                                "apps", height: 220,
+                                Node.column(0, .start, rows.isEmpty ? [Node.text("No app by that name", 13, .regular, \.faint).pad(12, 10)] : rows).pad(4, 4)
+                                    .wide
+                            ).panel(10),
                         ])
                 }
                 guard answer == 0, let id = chosen, let name = known[id] else { return }
@@ -207,7 +247,10 @@
         // MARK: one app
 
         func windowControls() -> [NSMenuItem] {
-            [NSMenuItem("Background Task…") { [weak self] in self?.backgroundDialog() }, NSMenuItem("App Preferences…") { [weak self] in self?.preferenceDialog() }]
+            [
+                NSMenuItem("Background Task…") { [weak self] in self?.backgroundDialog() },
+                NSMenuItem("App Preferences…") { [weak self] in self?.preferenceDialog() },
+            ]
         }
         private func pickApp(_ title: String, _ message: String) async -> NSRunningApplication? {
             let apps = NSWorkspace.shared.runningApplications.filter {
@@ -219,7 +262,12 @@
                 Node.scroll(
                     "apps", height: 240,
                     Node.column(
-                        0, .start, apps.enumerated().map { i, app in Node.pick(app.localizedName ?? "App", id: "\(app.processIdentifier)", on: chosen == i) { chosen = i; Dialog.refresh() } }
+                        0, .start,
+                        apps.enumerated().map { i, app in
+                            Node.pick(app.localizedName ?? "App", id: "\(app.processIdentifier)", on: chosen == i) {
+                                chosen = i; Dialog.refresh()
+                            }
+                        }
                     ).pad(4, 4).wide
                 ).panel(10)
             }
@@ -227,14 +275,22 @@
         }
         private func preferenceDialog() {
             Task {
-                guard let app = await pickApp("App preferences", "Choose a running app to edit its optional writing preferences."), let bundle = app.bundleIdentifier else { return }
+                guard let app = await pickApp("App preferences", "Choose a running app to edit its optional writing preferences."),
+                    let bundle = app.bundleIdentifier
+                else { return }
                 let storage = AppPreferences()
                 var note = storage.note(for: bundle) ?? ""
                 let answer = await Dialog.ask(
                     app.localizedName ?? bundle,
                     "Saved on this PC and sent with model requests for this app. Use up to 500 characters. Leave out secrets and private information. Clear the field to forget this preference.",
                     width: 480, field: "note", choices: [.yes("Save"), .no()]
-                ) { .field("note", note, hint: "For example, use short bullet points.", label: "Preference", lines: 5, change: { note = $0; Dialog.refresh() }) }
+                ) {
+                    .field(
+                        "note", note, hint: "For example, use short bullet points.", label: "Preference", lines: 5,
+                        change: {
+                            note = $0; Dialog.refresh()
+                        })
+                }
                 guard answer == 0 else { return }
                 do { try storage.set(note, for: bundle) } catch { await Dialog.tell("Hover", localWords(String(describing: error))) }
             }
@@ -245,7 +301,9 @@
                 guard !agent.running else { return await Dialog.tell("Background task", "Finish the current task before starting a background task.") }
                 guard let app = await pickApp("Background task", "Choose an app with an open window. Hover will list its windows on this PC.") else { return }
                 let windows = await BackgroundWindow.choices(for: app)
-                guard !windows.isEmpty else { return await Dialog.tell("Background task", "No window Hover can read was found. Check the app and its windows.") }
+                guard !windows.isEmpty else {
+                    return await Dialog.tell("Background task", "No window Hover can read was found. Check the app and its windows.")
+                }
                 var chosen = 0, request = "", auto = false
                 let answer = await Dialog.ask(
                     "Work in \(app.localizedName ?? "one window")",
@@ -260,12 +318,20 @@
                                 Node.column(
                                     0, .start,
                                     windows.enumerated().map { i, w in
-                                        Node.pick(w.name.isEmpty ? "Untitled window" : w.name, id: "\(i)", on: chosen == i) { chosen = i; Dialog.refresh() }
+                                        Node.pick(w.name.isEmpty ? "Untitled window" : w.name, id: "\(i)", on: chosen == i) {
+                                            chosen = i; Dialog.refresh()
+                                        }
                                     }
                                 ).pad(4, 4).wide
                             ).panel(10),
-                            .field("request", request, hint: "What should Hover do in this window?", label: "Request", lines: 3, change: { request = $0; Dialog.refresh() }),
-                            .checkbox("Allow clearly named checkboxes without review", on: auto) { auto.toggle(); Dialog.refresh() },
+                            .field(
+                                "request", request, hint: "What should Hover do in this window?", label: "Request", lines: 3,
+                                change: {
+                                    request = $0; Dialog.refresh()
+                                }),
+                            .checkbox("Allow clearly named checkboxes without review", on: auto) {
+                                auto.toggle(); Dialog.refresh()
+                            },
                         ])
                 }
                 guard answer == 0, !agent.running else { return }
@@ -294,7 +360,7 @@
         /// One line of a list of which one is chosen.
         static func pick(_ title: String, id: String, on: Bool, press: @escaping () -> Void) -> Node {
             let words = Node.text(title.replacingOccurrences(of: "\n", with: " "), 13.5, on ? .semibold : .regular)
-            return Node(size: { CGSize(width: $0, height: 30) }) { r, painter in
+            return Size({ CGSize(width: $0, height: 30) }).drawn { r, painter in
                 let spot = "pick " + id
                 if on || painter.board.isHot(spot) || painter.board.isRing(spot) {
                     painter.fill(r, painter.p.accent.withAlphaComponent(on ? 0.18 : 0.08), radius: 7)

@@ -29,6 +29,13 @@
         var stretches = false
     }
 
+    /// What a piece takes, before how it is drawn.
+    @MainActor struct Size {
+        let size: (CGFloat) -> CGSize
+        init(_ size: @escaping (CGFloat) -> CGSize) { self.size = size }
+        func drawn(_ paint: @escaping (CGRect, Painter) -> Void) -> Node { Node(size: size, paint: paint) }
+    }
+
     /// What can be pressed or typed in, where it was last drawn.
     struct Spot {
         enum Kind { case button, field, toggle, link }
@@ -51,7 +58,8 @@
         /// Its edge, inside.
         func edge(_ r: CGRect, _ color: NSColor, radius: CGFloat, width: CGFloat = 1) {
             color.setStroke()
-            let path = NSBezierPath(roundedRect: r.insetBy(dx: width / 2, dy: width / 2), xRadius: max(0, radius - width / 2), yRadius: max(0, radius - width / 2))
+            let path = NSBezierPath(
+                roundedRect: r.insetBy(dx: width / 2, dy: width / 2), xRadius: max(0, radius - width / 2), yRadius: max(0, radius - width / 2))
             path.lineWidth = width
             path.stroke()
         }
@@ -73,13 +81,13 @@
                 let s = text(SetupTheme.light).boundingRect(with: CGSize(width: width, height: 1e5), options: .usesLineFragmentOrigin).size
                 return CGSize(width: min(width, s.width.rounded(.up)), height: s.height.rounded(.up))
             }
-            return Node(size: box) { r, _ in text(Board.palette).draw(with: r, options: .usesLineFragmentOrigin) }
+            return Size(box).drawn { r, _ in text(Board.palette).draw(with: r, options: .usesLineFragmentOrigin) }
         }
         static func text(
             _ words: String, _ size: CGFloat, _ weight: Weight = .regular, _ ink: KeyPath<SetupTheme.Palette, NSColor> = \.ink, side: NSTextAlignment = .left
         ) -> Node { .words({ styled(words, H.sans(size, weight.rawValue), $0[keyPath: ink], side) }) }
         static func icon(_ glyph: String, _ size: CGFloat, _ ink: KeyPath<SetupTheme.Palette, NSColor> = \.ink) -> Node {
-            Node(size: { _ in CGSize(width: size, height: size) }) { r, painter in
+            Size({ _ in CGSize(width: size, height: size) }).drawn { r, painter in
                 let words = styled(glyph, NSFont(family: symbolFont, size: size, weight: 400), painter.p[keyPath: ink]), own = words.size()
                 words.draw(at: CGPoint(x: r.midX - own.width / 2, y: r.midY - own.height / 2))
             }
@@ -90,12 +98,11 @@
         enum Side { case start, middle, end }
         static func column(_ gap: CGFloat = 0, _ side: Side = .start, _ parts: [Node?]) -> Node {
             let parts = parts.compactMap { $0 }, gaps = gap * CGFloat(max(0, parts.count - 1))
-            var node = Node(
-                size: { width in
-                    let all = parts.map { $0.size(width) }
-                    return CGSize(width: all.map(\.width).max() ?? 0, height: all.reduce(0) { $0 + $1.height } + gaps)
-                }
-            ) { r, painter in
+            var node = Size({ width in
+                let all = parts.map { $0.size(width) }
+                return CGSize(width: all.map(\.width).max() ?? 0, height: all.reduce(0) { $0 + $1.height } + gaps)
+            }
+            ).drawn { r, painter in
                 let all = parts.map { $0.size(r.width) }, free = parts.filter(\.stretches).count
                 let spare = max(0, r.height - gaps - zip(parts, all).reduce(0) { $0 + ($1.0.stretches ? 0 : $1.1.height) })
                 var y = r.minY
@@ -122,12 +129,11 @@
                 }
                 return all
             }
-            var node = Node(
-                size: { width in
-                    let all = sizes(width)
-                    return CGSize(width: all.reduce(0) { $0 + $1.width } + gaps, height: all.map(\.height).max() ?? 0)
-                }
-            ) { r, painter in
+            var node = Size({ width in
+                let all = sizes(width)
+                return CGSize(width: all.reduce(0) { $0 + $1.width } + gaps, height: all.map(\.height).max() ?? 0)
+            }
+            ).drawn { r, painter in
                 var x = r.minX
                 for (part, own) in zip(parts, sizes(r.width)) {
                     let y = side == .start ? r.minY : side == .middle ? r.midY - own.height / 2 : r.maxY - own.height
@@ -138,12 +144,14 @@
             node.stretches = false
             return node
         }
-        static func gap(_ height: CGFloat) -> Node { Node(size: { _ in CGSize(width: 0, height: height) }) { _, _ in } }
+        static func gap(_ height: CGFloat) -> Node { Size({ _ in CGSize(width: 0, height: height) }).drawn { _, _ in } }
         static let space = Node(size: { _ in .zero }, paint: { _, _ in }, stretches: true)
         /// Takes the room left, its words at the start of it.
         var filling: Node {
             let inner = self
-            return Node(size: inner.size, paint: { r, painter in inner.paint(CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height), painter) }, stretches: true)
+            return Node(
+                size: inner.size, paint: { r, painter in inner.paint(CGRect(x: r.minX, y: r.minY, width: r.width, height: r.height), painter) }, stretches: true
+            )
         }
         /// As wide as there is room.
         var wide: Node {
@@ -204,7 +212,7 @@
                     painter.c.group(opacity: k) { inner.paint(r.offsetBy(dx: 0, dy: 8 * (1 - k)), painter) }
                 }, stretches: stretches)
         }
-        static let line = Node(size: { CGSize(width: $0, height: 1) }) { r, painter in painter.fill(r, painter.p.hairline) }
+        static let line = Size({ CGSize(width: $0, height: 1) }).drawn { r, painter in painter.fill(r, painter.p.hairline) }
 
         // MARK: what can be pressed
 
@@ -218,7 +226,7 @@
             let pad: CGFloat = look == .primary ? 18 : look == .quiet ? 14 : 0
             func ink(_ p: SetupTheme.Palette) -> NSColor { look == .primary ? p.onAccent : look == .quiet ? p.ink : p.soft }
             let words = styled(title, font, .black).size().width.rounded(.up) + (icon == nil ? 0 : 20)
-            return Node(size: { _ in CGSize(width: width ?? words + 2 * pad, height: height) }) { r, painter in
+            return Size({ _ in CGSize(width: width ?? words + 2 * pad, height: height) }).drawn { r, painter in
                 let hot = enabled && painter.board.hot == id, down = hot && painter.board.down == id, p = painter.p
                 painter.c.saveGState()
                 if down, look != .link {
@@ -233,7 +241,8 @@
                     painter.edge(r, p.hairline, radius: 8)
                 case .link: break
                 }
-                let color = look == .link && hot ? p.ink : ink(p), text = styled(title, font, enabled ? color : color.withAlphaComponent(0.45)), own = text.size()
+                let color = look == .link && hot ? p.ink : ink(p), text = styled(title, font, enabled ? color : color.withAlphaComponent(0.45)),
+                    own = text.size()
                 let from = r.midX - (own.width + (icon == nil ? 0 : 20)) / 2
                 text.draw(at: CGPoint(x: from, y: (r.midY - own.height / 2).rounded()))
                 if let icon {
@@ -243,12 +252,14 @@
                 painter.c.restoreGState()
                 if painter.board.ring == id { painter.edge(r.insetBy(dx: -3, dy: -3), p.accent, radius: look == .primary ? 12 : 10, width: 2) }
                 painter.add(
-                    Spot(id: id, rect: look == .link ? r.insetBy(dx: -6, dy: -4) : r, kind: .button, label: title, isDefault: isDefault, isCancel: isCancel, enabled: enabled, press: press))
+                    Spot(
+                        id: id, rect: look == .link ? r.insetBy(dx: -6, dy: -4) : r, kind: .button, label: title, isDefault: isDefault, isCancel: isCancel,
+                        enabled: enabled, press: press))
             }
         }
         static func toggle(_ label: String, on: Bool, enabled: Bool = true, press: @escaping () -> Void) -> Node {
             let id = "switch " + label
-            return Node(size: { _ in CGSize(width: 38, height: 22) }) { r, painter in
+            return Size({ _ in CGSize(width: 38, height: 22) }).drawn { r, painter in
                 let p = painter.p, k = painter.board.ease(id, to: on ? 1 : 0)
                 painter.c.group(opacity: enabled ? 1 : 0.45) {
                     painter.fill(r, p.hairline.blended(withFraction: k, of: p.accent) ?? p.accent, radius: 11)
@@ -260,10 +271,10 @@
         }
         static func checkbox(_ label: String, on: Bool, press: @escaping () -> Void) -> Node {
             let id = "box " + label, words = Node.text(label, 13.5)
-            return Node(size: {
+            return Size({
                 let own = words.size($0 - 28)
                 return CGSize(width: own.width + 28, height: max(18, own.height))
-            }) { r, painter in
+            }).drawn { r, painter in
                 let p = painter.p, box = CGRect(x: r.minX, y: r.midY - 9, width: 18, height: 18)
                 painter.fill(box, on ? p.accent : p.raised, radius: 5)
                 painter.edge(box, on ? p.accent : p.faint, radius: 5)
@@ -275,17 +286,19 @@
         }
         /// A place to type. What is typed goes to `change`.
         static func field(
-            _ id: String, _ value: String, hint: String, label: String, secret: Bool = false, lines: Int = 1, enabled: Bool = true, font: NSFont = H.sans(13.5, 450),
+            _ id: String, _ value: String, hint: String, label: String, secret: Bool = false, lines: Int = 1, enabled: Bool = true,
+            font: NSFont = H.sans(13.5, 450),
             change: @escaping (String) -> Void, submit: @escaping () -> Void = {}
         ) -> Node {
             let height: CGFloat = lines == 1 ? 32 : 14 + CGFloat(lines) * 19
-            var node = Node(size: { CGSize(width: $0, height: height) }) { r, painter in
+            var node = Size({ CGSize(width: $0, height: height) }).drawn { r, painter in
                 let p = painter.p, focused = painter.board.focus == id
                 painter.fill(r, p.raised, radius: 8)
                 painter.edge(r, focused ? p.accent : p.hairline, radius: 8, width: focused ? 1.5 : 1)
                 let inside = r.insetBy(dx: 10, dy: lines == 1 ? 7 : 8)
                 if value.isEmpty { styled(hint, H.sans(13.5, 450), p.faint).draw(at: CGPoint(x: inside.minX, y: inside.minY)) }
-                painter.board.place(id, value, in: inside, secret: secret, single: lines == 1, enabled: enabled, font: font, ink: p.ink, change: change, submit: submit)
+                painter.board.place(
+                    id, value, in: inside, secret: secret, single: lines == 1, enabled: enabled, font: font, ink: p.ink, change: change, submit: submit)
                 painter.add(Spot(id: id, rect: r, kind: .field, label: label, enabled: enabled, press: {}))
             }
             node.stretches = true
@@ -293,7 +306,7 @@
         }
         /// Shows as much as there is room for; the wheel shows the rest.
         static func scroll(_ id: String, height: CGFloat? = nil, _ inner: Node) -> Node {
-            var node = Node(size: { CGSize(width: $0, height: height.map { min($0, inner.size($0).height) } ?? 0) }) { r, painter in
+            var node = Size({ CGSize(width: $0, height: height.map { min($0, inner.size($0).height) } ?? 0) }).drawn { r, painter in
                 let whole = inner.size(r.width).height, most = max(0, whole - r.height), y = min(most, max(0, painter.board.offsets[id] ?? 0))
                 painter.board.offsets[id] = y
                 painter.board.scrolls.append((id, r, most))
@@ -303,7 +316,9 @@
                     inner.paint(CGRect(x: r.minX, y: (r.minY - y).rounded(), width: r.width, height: whole), painter)
                     guard most > 0 else { return }
                     let long = max(32, r.height * r.height / whole)
-                    painter.fill(CGRect(x: r.maxX - 7, y: r.minY + 2 + (r.height - long - 4) * y / most, width: 4, height: long), painter.p.faint.withAlphaComponent(0.5), radius: 2)
+                    painter.fill(
+                        CGRect(x: r.maxX - 7, y: r.minY + 2 + (r.height - long - 4) * y / most, width: 4, height: long),
+                        painter.p.faint.withAlphaComponent(0.5), radius: 2)
                 }
                 painter.clip = outer
             }
@@ -315,7 +330,7 @@
 
         enum Status { case granted, waiting, denied }
         static func status(_ kind: Status, _ side: CGFloat = 18) -> Node {
-            Node(size: { _ in CGSize(width: side, height: side) }) { r, painter in
+            Size({ _ in CGSize(width: side, height: side) }).drawn { r, painter in
                 let p = painter.p, path = NSBezierPath()
                 path.lineCapStyle = .round
                 func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: r.minX + side * x, y: r.minY + side * y) }
@@ -343,7 +358,7 @@
         }
         static func key(_ name: String) -> Node {
             let words = Node.text(name, 12, .medium)
-            return Node(size: { CGSize(width: max(24, words.size($0).width + 14), height: 22) }) { r, painter in
+            return Size({ CGSize(width: max(24, words.size($0).width + 14), height: 22) }).drawn { r, painter in
                 painter.fill(r, painter.p.raised, radius: 5)
                 painter.edge(r, painter.p.hairline, radius: 5)
                 let own = words.size(r.width)
@@ -351,14 +366,14 @@
             }
         }
         static func progress(_ share: Double) -> Node {
-            Node(size: { CGSize(width: $0, height: 4) }) { r, painter in
+            Size({ CGSize(width: $0, height: 4) }).drawn { r, painter in
                 painter.fill(r, painter.p.hairline, radius: 2)
                 painter.fill(CGRect(x: r.minX, y: r.minY, width: max(4, r.width * share), height: 4), painter.p.accent, radius: 2)
             }
         }
         /// Hover's mark in the middle of a square.
         static func mark(_ side: CGFloat) -> Node {
-            Node(size: { _ in CGSize(width: side, height: side) }) { r, painter in Mark.draw(in: r, painter.p) }
+            Size({ _ in CGSize(width: side, height: side) }).drawn { r, painter in Mark.draw(in: r, painter.p) }
         }
     }
 
@@ -461,7 +476,8 @@
         fileprivate var focus: String? { fields.first { $0.value.view === window?.firstResponder }?.key }
 
         fileprivate func place(
-            _ id: String, _ value: String, in r: CGRect, secret: Bool, single: Bool, enabled: Bool, font: NSFont, ink: NSColor, change: @escaping (String) -> Void,
+            _ id: String, _ value: String, in r: CGRect, secret: Bool, single: Bool, enabled: Bool, font: NSFont, ink: NSColor,
+            change: @escaping (String) -> Void,
             submit: @escaping () -> Void
         ) {
             let field =
@@ -484,7 +500,9 @@
             if field.view.isEditable != enabled { field.view.isEditable = enabled }
             field.view.typingAttributes = [.font: font, .foregroundColor: ink]
             field.view.insertionPointColor = ink
-            if field.view.string != value { field.view.textStorage?.setAttributedString(NSAttributedString(string: value, attributes: field.view.typingAttributes)) }
+            if field.view.string != value {
+                field.view.textStorage?.setAttributedString(NSAttributedString(string: value, attributes: field.view.typingAttributes))
+            }
             if field.view.frame != r { field.view.frame = r }
         }
         /// Gives the keyboard to a field, now or once it is drawn.

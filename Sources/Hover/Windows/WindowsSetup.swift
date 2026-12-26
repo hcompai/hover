@@ -63,7 +63,9 @@
             let window =
                 self.window
                 ?? {
-                    let made = NSWindow(contentRect: CGRect(origin: .zero, size: SetupPages.size), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+                    let made = NSWindow(
+                        contentRect: CGRect(origin: .zero, size: SetupPages.size), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered,
+                        defer: false)
                     made.contentView = board
                     made.onClose = { [weak self] in self?.closed() }
                     self.window = made

@@ -58,18 +58,25 @@
                 return .row(26, .middle, SetupModel.Tab.allCases.map(tab)).pad(top: 14).frame(Self.size.width, 60)
             }
             guard model.page != .welcome else { return .gap(24) }
-            let steps: [(SetupModel.Page, String)] = [(.terms, "Privacy"), (.permissions, "Permissions"), (.vault, "Account"), (.speech, "Voice"), (.ready, "Ready")]
+            let steps: [(SetupModel.Page, String)] = [
+                (.terms, "Privacy"), (.permissions, "Permissions"), (.vault, "Account"), (.speech, "Voice"), (.ready, "Ready"),
+            ]
             return .row(22, .middle, steps.enumerated().map { step($0.offset + 1, $0.element.1, $0.element.0) }).pad(top: 12).frame(Self.size.width, 60)
         }
         private func tab(_ tab: SetupModel.Tab) -> Node {
             let current = model.tab == tab, words = Node.text(tab.rawValue, 13.5, current ? .semibold : .medium, current ? \.ink : \.soft)
             let id = "tab " + tab.rawValue, model = model
-            return Node(size: { CGSize(width: words.size($0).width, height: 30) }) { r, painter in
+            return Size({ CGSize(width: words.size($0).width, height: 30) }).drawn { r, painter in
                 words.paint(r, painter)
                 let hot = painter.board.isHot(id)
-                if current || hot { painter.fill(CGRect(x: r.minX, y: r.maxY - 6, width: r.width, height: current ? 2 : 1), current ? painter.p.accent : painter.p.hairline) }
+                if current || hot {
+                    painter.fill(CGRect(x: r.minX, y: r.maxY - 6, width: r.width, height: current ? 2 : 1), current ? painter.p.accent : painter.p.hairline)
+                }
                 if painter.board.isRing(id) { painter.edge(r.insetBy(dx: -8, dy: -4), painter.p.accent, radius: 8, width: 2) }
-                painter.add(Spot(id: id, rect: r.insetBy(dx: -8, dy: -4), kind: .button, label: tab.rawValue, isOn: current) { model.leaveVault(); model.tab = tab })
+                painter.add(
+                    Spot(id: id, rect: r.insetBy(dx: -8, dy: -4), kind: .button, label: tab.rawValue, isOn: current) {
+                        model.leaveVault(); model.tab = tab
+                    })
             }
         }
         private func step(_ number: Int, _ title: String, _ page: SetupModel.Page) -> Node {
@@ -97,7 +104,14 @@
                 case .speech: model.hasVoice ? [next()] : model.elevenWaiting || model.saving(Vault.elevenLabs.id) ? [] : [later()]
                 case .ready: [next(model.startsTalking ? "Start talking" : "Open Hover") { model.finish() }]
                 }
-            return Node.row(20, .middle, [.button("Back", .link) { model.leaveVault(); model.back() }, .space] + right).pad(32, 0).frame(Self.size.width, 72)
+            return Node.row(
+                20, .middle,
+                [
+                    .button("Back", .link) {
+                        model.leaveVault(); model.back()
+                    }, .space,
+                ] + right
+            ).pad(32, 0).frame(Self.size.width, 72)
         }
         private func title(_ title: String?, _ lead: String) -> Node {
             .column(6, .start, [title.map { .text($0, 24, .semibold) }, .text(lead, 14, .regular, \.soft)])
@@ -111,24 +125,29 @@
                 painter.edge(r, painter.p.hairline, radius: 9)
             }
         }
-        private func words(_ title: String, _ detail: String) -> Node { Node.column(2, .start, [.text(title, 14, .semibold), .text(detail, 12.5, .regular, \.soft)]).filling }
+        private func words(_ title: String, _ detail: String) -> Node {
+            Node.column(2, .start, [.text(title, 14, .semibold), .text(detail, 12.5, .regular, \.soft)]).filling
+        }
 
         // MARK: the first launch
 
         private var welcome: Node {
             let model = model, state = state
-            let home = Node(size: { _ in CGSize(width: CursorLoop.logo, height: CursorLoop.logo) }) { r, _ in state.home = r }
+            let home = Size({ _ in CGSize(width: CursorLoop.logo, height: CursorLoop.logo) }).drawn { r, _ in state.home = r }
             let start = Node.button("Get started", .primary, isDefault: true) { model.next() }
-            let placed = Node(size: start.size) { r, painter in state.start = r; start.paint(r, painter) }
+            let placed = Size(start.size).drawn { r, painter in
+                state.start = r; start.paint(r, painter)
+            }
             let page = Node.column(
                 16, .middle,
                 [
                     home, Node.text("Hover", 34, .semibold).arrive(0.05),
-                    Node.text("Talk to your PC. It listens, looks at your screen\nand does the clicking while you watch.", 15, .regular, \.soft, side: .center).arrive(0.1),
+                    Node.text("Talk to your PC. It listens, looks at your screen\nand does the clicking while you watch.", 15, .regular, \.soft, side: .center)
+                        .arrive(0.1),
                     placed.pad(top: 14).arrive(0.15),
                     Node.text("A few minutes: your H account, your microphone and your voice.", 12.5, .regular, \.faint).pad(top: 18).arrive(0.2),
                 ])
-            return Node(size: { CGSize(width: $0, height: 0) }) { r, painter in
+            return Size({ CGSize(width: $0, height: 0) }).drawn { r, painter in
                 painter.dots(r)
                 page.frame(r.width, r.height).paint(r, painter)
                 painter.cursor(from: state.home, to: state.start)
@@ -180,7 +199,9 @@
                     title(settings ? nil : "Let Hover see, hear and act", "Windows only asks about the microphone. Hover does nothing before you ask it to."),
                     list(
                         [
-                            Node.row(14, .middle, [rowIcon("\u{E720}"), words("Microphone", "Hear you when you talk to it."), trailing]).pad(14, 0).frame(nil, 64).wide,
+                            Node.row(14, .middle, [rowIcon("\u{E720}"), words("Microphone", "Hear you when you talk to it."), trailing]).pad(14, 0).frame(
+                                nil, 64
+                            ).wide,
                             always("\u{E7F4}", "Screen", "See your screen while it works, to know where to act."),
                             always("\u{E962}", "Mouse and keyboard", "Move the pointer, click and type for you. Your own clicks and keys interrupt it."),
                         ], inset: 62
@@ -200,8 +221,11 @@
             return Node.row(
                 14, .middle,
                 [
-                    rowIcon("\u{E896}"), words("Automatic updates", detail), model.updateReady.map { v in .button("Restart for \(v)", .quiet) { model.onRestartToUpdate?() } },
-                    .toggle("Automatic updates", on: model.checksForUpdates && Updater.available, enabled: Updater.available) { model.setUpdateChecks(!model.checksForUpdates) },
+                    rowIcon("\u{E896}"), words("Automatic updates", detail),
+                    model.updateReady.map { v in .button("Restart for \(v)", .quiet) { model.onRestartToUpdate?() } },
+                    .toggle("Automatic updates", on: model.checksForUpdates && Updater.available, enabled: Updater.available) {
+                        model.setUpdateChecks(!model.checksForUpdates)
+                    },
                 ]
             ).pad(14, 0).frame(nil, 64).wide
         }
@@ -233,16 +257,20 @@
                 let rest: [Node] =
                     model.hasHoloKey && !advanced
                     ? [.button("Manage connection", .link) { state.advanced = true }]
-                    : model.hasHoloKey || advanced ? [card(item), leave] : [Node.column(14, .middle, [signIn(wide: false), signInDetail(side: .center).frame(420)])]
+                    : model.hasHoloKey || advanced
+                        ? [card(item), leave] : [Node.column(14, .middle, [signIn(wide: false), signInDetail(side: .center).frame(420)])]
                 return Node.column(20, .middle, [top.arrive(0)] + rest).pad(48, 0).frame(Self.size.width, 420)
             }
             let account =
                 model.hasHoloKey || advanced
                 ? [card(item), model.hasHoloKey ? nil : leave]
                 : [
-                    Node.row(16, .middle, [Node.column(5, .start, [.text("H account", 14, .semibold), signInDetail(side: .left)]).filling, signIn(wide: true)]).pad(16, 16).panel()
+                    Node.row(
+                        16, .middle, [Node.column(5, .start, [.text("H account", 14, .semibold), signInDetail(side: .left)]).filling, signIn(wide: true)]
+                    ).pad(16, 16).panel()
                 ]
-            let all = Node.column(12, .middle, account + [localVoice] + Vault.items.filter { !$0.required }.map(connection)).pad(left: 48, top: 8, right: 48, bottom: 24)
+            let all = Node.column(12, .middle, account + [localVoice] + Vault.items.filter { !$0.required }.map(connection)).pad(
+                left: 48, top: 8, right: 48, bottom: 24)
             return .scroll("vault", all)
         }
         private func signInDetail(side: NSTextAlignment) -> Node {
@@ -255,14 +283,18 @@
                 return .column(
                     10, .middle,
                     [
-                        .row(8, .middle, [.status(.waiting, 15), .text(model.signIn == .waiting ? "Waiting for your browser…" : "Connecting to H…", 13, .medium)]),
+                        .row(
+                            8, .middle,
+                            [.status(.waiting, 15), .text(model.signIn == .waiting ? "Waiting for your browser…" : "Connecting to H…", 13, .medium)]),
                         .button("Cancel", .link, isCancel: true) { model.cancelSignIn() },
                     ])
             }
             return .column(
                 12, .middle,
                 [
-                    .button("Sign in with H", .primary, icon: "\u{E8A7}", width: wide ? 180 : nil, enabled: !model.elevenWaiting, isDefault: !wide) { model.connect() },
+                    .button("Sign in with H", .primary, icon: "\u{E8A7}", width: wide ? 180 : nil, enabled: !model.elevenWaiting, isDefault: !wide) {
+                        model.connect()
+                    },
                     .button("Advanced", .link, id: "advanced h") {
                         model.cancelSignIn()
                         state.advanced = true
@@ -297,17 +329,22 @@
             let action: Node
             switch model.localVoice {
             case .absent, .failed:
-                action = .button(model.localVoice == .absent ? "Download \(megabytes) MB" : "Try again", model.mode == .onboarding ? .primary : .quiet, id: "voice") { model.downloadVoice() }
+                action = .button(
+                    model.localVoice == .absent ? "Download \(megabytes) MB" : "Try again", model.mode == .onboarding ? .primary : .quiet, id: "voice"
+                ) { model.downloadVoice() }
             case .downloading: action = .button("Cancel", .link, id: "stop voice") { model.cancelVoice() }
             case .preparing: action = .status(.waiting, 16)
             case .ready:
                 let remove = Node.button("Remove", .link, id: "remove voice") {
-                    state.ask("Remove the voice model?", "This frees \(megabytes) MB. You can download it again at any time.", yes: "Remove") { model.removeVoice() }
+                    state.ask("Remove the voice model?", "This frees \(megabytes) MB. You can download it again at any time.", yes: "Remove") {
+                        model.removeVoice()
+                    }
                 }
                 action = .row(14, .middle, [.row(7, .middle, [.status(.granted, 16), .text("Ready", 13, .medium)]), model.mode == .settings ? remove : nil])
             }
             let name = Node.row(8, .end, [.text("On this PC", 14, .semibold), .text("Free, no account", 12, .regular, \.faint)])
-            return Node.row(16, .middle, [Node.column(5, .start, [name, detail, share.map { Node.progress($0).pad(top: 6) }]).filling, action]).pad(16, 16).panel()
+            return Node.row(16, .middle, [Node.column(5, .start, [name, detail, share.map { Node.progress($0).pad(top: 6) }]).filling, action]).pad(16, 16)
+                .panel()
         }
         private func connection(_ item: Vault.Item) -> Node {
             let model = model, state = state, eleven = item == Vault.elevenLabs
@@ -329,8 +366,14 @@
                 manual()
                 if let link = item.link { NSWorkspace.shared.open(link) }
             }
-            return Node.row(16, .middle, [Node.column(5, .start, [name, detail]).filling, .column(10, .middle, [connect, .button("Use API key", .link, id: "key " + item.id, press: manual)])])
-                .pad(16, 16).panel()
+            return Node.row(
+                16, .middle,
+                [
+                    Node.column(5, .start, [name, detail]).filling,
+                    .column(10, .middle, [connect, .button("Use API key", .link, id: "key " + item.id, press: manual)]),
+                ]
+            )
+            .pad(16, 16).panel()
         }
         private func card(_ item: Vault.Item) -> Node {
             let model = model, state = state, signedIn = item == Vault.elevenLabs && model.elevenConnected
@@ -338,7 +381,8 @@
             let head = Node.row(
                 8, .end,
                 [
-                    .text(item.title, 14, .semibold), item.required || model.mode == .settings ? .text(item.required ? "Required" : "Optional", 12, .regular, \.faint) : nil, .space,
+                    .text(item.title, 14, .semibold),
+                    item.required || model.mode == .settings ? .text(item.required ? "Required" : "Optional", 12, .regular, \.faint) : nil, .space,
                     signedIn ? nil : item.link.map { link in .button(item.linkTitle, .link, id: "link " + item.id) { NSWorkspace.shared.open(link) } },
                 ])
             var rows: [Node?] = [head, editing || item.required ? .text(localWords(item.detail), 12.5, .regular, \.soft) : nil]
@@ -349,10 +393,13 @@
                         10, .middle,
                         [
                             .field(
-                                item.id, draft, hint: item.placeholder, label: "\(item.title) key", secret: true, enabled: !model.saving(item.id), font: H.mono(13),
+                                item.id, draft, hint: item.placeholder, label: "\(item.title) key", secret: true, enabled: !model.saving(item.id),
+                                font: H.mono(13),
                                 change: { model.drafts[item.id] = $0 }, submit: { model.save(item.id) }),
-                            model.saving(item.id) ? .status(.waiting, 15) : .button("Save", .quiet, id: "save " + item.id, enabled: !empty) { model.save(item.id) },
-                            model.replacing.contains(item.id) ? .button("Cancel", .link, id: "cancel " + item.id, isCancel: true) { model.cancelEdit(item.id) } : nil,
+                            model.saving(item.id)
+                                ? .status(.waiting, 15) : .button("Save", .quiet, id: "save " + item.id, enabled: !empty) { model.save(item.id) },
+                            model.replacing.contains(item.id)
+                                ? .button("Cancel", .link, id: "cancel " + item.id, isCancel: true) { model.cancelEdit(item.id) } : nil,
                         ]))
                 if case .refused(let text) = model.checks[item.id] { rows.append(.text(localWords(text), 12, .regular, \.bad)) }
             } else {
@@ -360,7 +407,8 @@
                     .row(
                         10, .middle,
                         [
-                            status(item), .space, .button("Check", .link, id: "check " + item.id, enabled: !model.checking.contains(item.id)) { model.check(item.id) },
+                            status(item), .space,
+                            .button("Check", .link, id: "check " + item.id, enabled: !model.checking.contains(item.id)) { model.check(item.id) },
                             signedIn
                                 ? nil
                                 : .button(saved ? "Replace" : "Save in Vault", .quiet, id: "replace " + item.id) {
@@ -372,7 +420,8 @@
                                 : .button(item.required ? "Disconnect" : "Remove", .link, id: "remove " + item.id) {
                                     guard item.required else { return model.remove(item.id) }
                                     state.ask(
-                                        "Disconnect H on this PC?", "This removes your key from this PC. To revoke it on H Platform, use Manage keys.", yes: "Disconnect"
+                                        "Disconnect H on this PC?", "This removes your key from this PC. To revoke it on H Platform, use Manage keys.",
+                                        yes: "Disconnect"
                                     ) { model.remove(item.id) }
                                 },
                         ]))
@@ -381,7 +430,10 @@
                 rows.append(
                     .row(
                         10, .middle,
-                        [.toggle("Use ElevenLabs for speech recognition", on: model.useElevenLabs) { model.setElevenLabs(!model.useElevenLabs) }, .text("Use ElevenLabs for speech recognition", 13)]))
+                        [
+                            .toggle("Use ElevenLabs for speech recognition", on: model.useElevenLabs) { model.setElevenLabs(!model.useElevenLabs) },
+                            .text("Use ElevenLabs for speech recognition", 13),
+                        ]))
             }
             return Node.column(10, .start, rows).pad(16, 16).panel()
         }
@@ -406,10 +458,15 @@
         private var ready: Node {
             Node.column(
                 22, .start,
-                [title("You're set", "Say what you need, as you would to a person. Hover shows each step; your own clicks and keys interrupt it."), keys.arrive(0.08)]
+                [
+                    title("You're set", "Say what you need, as you would to a person. Hover shows each step; your own clicks and keys interrupt it."),
+                    keys.arrive(0.08),
+                ]
             ).pad(left: 48, top: 4, right: 48)
         }
-        private var shortcuts: Node { Node.column(22, .start, [title(nil, "They work from any app, while Hover is open."), keys]).pad(left: 48, top: 8, right: 48) }
+        private var shortcuts: Node {
+            Node.column(22, .start, [title(nil, "They work from any app, while Hover is open."), keys]).pad(left: 48, top: 8, right: 48)
+        }
         private var keys: Node {
             list(
                 HotKeys.shown.map { names, does in
@@ -421,7 +478,9 @@
 
         /// Everything in the menu of the icon, so that both always hold the same lines.
         private var menu: Node {
-            let groups = model.menu.split(whereSeparator: \.isSeparator).map { $0.filter { $0.title != "Settings…" && $0.title != "Quit Hover" } }.filter { !$0.isEmpty }
+            let groups = model.menu.split(whereSeparator: \.isSeparator).map { $0.filter { $0.title != "Settings…" && $0.title != "Quit Hover" } }.filter {
+                !$0.isEmpty
+            }
             let all = Node.column(
                 22, .start,
                 [title(nil, "Everything in Hover’s menu: right-click the orb, or its icon next to the clock.")] + groups.map { list($0.map(line)) })
@@ -430,7 +489,9 @@
         private func line(_ item: NSMenuItem) -> Node {
             let action: Node
             if let submenu = item.submenu {
-                action = .button(submenu.items.first { $0.isChoice && $0.isOn }?.title ?? "Show", .quiet, id: "menu " + item.title, icon: "\u{E70D}") { submenu.popUp() }
+                action = .button(submenu.items.first { $0.isChoice && $0.isOn }?.title ?? "Show", .quiet, id: "menu " + item.title, icon: "\u{E70D}") {
+                    submenu.popUp()
+                }
             } else if item.isSwitch {
                 action = .toggle(item.title, on: item.isOn) { item.run?() }
             } else {
@@ -458,7 +519,15 @@
                 14, .start,
                 [
                     .text(title, 18, .semibold), .text(text, 13.5, .regular, \.soft),
-                    Node.row(16, .middle, [.space, .button("Cancel", .link, isCancel: true) { [weak self] in self?.question = nil }, .button(yes, .quiet) { [weak self] in self?.question = nil; then() }]).pad(top: 6),
+                    Node.row(
+                        16, .middle,
+                        [
+                            .space, .button("Cancel", .link, isCancel: true) { [weak self] in self?.question = nil },
+                            .button(yes, .quiet) { [weak self] in
+                                self?.question = nil; then()
+                            },
+                        ]
+                    ).pad(top: 6),
                 ]
             ).pad(24, 22).panel(14)
             question = Question(page: card.frame(420).frame(SetupPages.size.width, SetupPages.size.height))
@@ -480,7 +549,8 @@
         }
         /// Hover's cursor, alive: it rests as the logo, then visits the button. It never clicks for real.
         func cursor(from home: CGRect, to start: CGRect) {
-            let loop = CursorLoop(home: home, target: start), t = Motion.still ? 0 : age.truncatingRemainder(dividingBy: CursorLoop.period), f = loop.frame(at: t)
+            let loop = CursorLoop(home: home, target: start), t = Motion.still ? 0 : age.truncatingRemainder(dividingBy: CursorLoop.period),
+                f = loop.frame(at: t)
             if f.spark > 0, f.spark < 1 {
                 let e = houseEase(f.spark), path = NSBezierPath()
                 for i in 0..<8 {
@@ -495,8 +565,11 @@
             }
             c.saveGState()
             c.concatenate(
-                CGAffineTransform(translationX: f.tip.x, y: f.tip.y).scaledBy(x: f.size / CursorLoop.logo, y: f.size / CursorLoop.logo).rotated(by: f.tilt * .pi / 180))
-            Mark.draw(in: CGRect(x: -CursorLoop.logo * CursorLoop.tip.x, y: -CursorLoop.logo * CursorLoop.tip.y, width: CursorLoop.logo, height: CursorLoop.logo), p, edge: p.ground)
+                CGAffineTransform(translationX: f.tip.x, y: f.tip.y).scaledBy(x: f.size / CursorLoop.logo, y: f.size / CursorLoop.logo).rotated(
+                    by: f.tilt * .pi / 180))
+            Mark.draw(
+                in: CGRect(x: -CursorLoop.logo * CursorLoop.tip.x, y: -CursorLoop.logo * CursorLoop.tip.y, width: CursorLoop.logo, height: CursorLoop.logo), p,
+                edge: p.ground)
             c.restoreGState()
             if !Motion.still { board.window?.keepsMoving() }
         }
@@ -509,22 +582,25 @@
         let document: Terms.Document, state: SetupState
 
         var node: Node {
-            let blocks = document.text().map(LegalText.blocks) ?? [
-                .paragraph("This copy of Hover is missing this document. Install Hover again, or ask for it at privacy@hcompany.ai.")
-            ]
+            let blocks =
+                document.text().map(LegalText.blocks) ?? [
+                    .paragraph("This copy of Hover is missing this document. Install Hover again, or ask for it at privacy@hcompany.ai.")
+                ]
             let state = state
             return .column(
                 0, .start,
                 [
                     .scroll(document.rawValue, Node.column(10, .start, blocks.map(row)).pad(48, 28)), .line,
-                    Node.row(0, .middle, [.space, .button("Done", .primary, isDefault: true, isCancel: true) { state.reading = nil }]).pad(24, 0).frame(SetupPages.size.width, 60),
+                    Node.row(0, .middle, [.space, .button("Done", .primary, isDefault: true, isCancel: true) { state.reading = nil }]).pad(24, 0).frame(
+                        SetupPages.size.width, 60),
                 ])
         }
         private func row(_ block: LegalText.Block) -> Node {
             switch block {
             case .title(let text, let level): return Node.text(text, level == 1 ? 20 : level == 2 ? 15 : 13, .semibold).pad(top: level == 1 ? 0 : 8)
             case .paragraph(let text): return words(text)
-            case .item(let text, let marker): return .row(8, .start, [Node.text(marker, 12.5, .regular, \.faint).frame(18, nil, side: .end), words(text).filling])
+            case .item(let text, let marker):
+                return .row(8, .start, [Node.text(marker, 12.5, .regular, \.faint).frame(18, nil, side: .end), words(text).filling])
             case .table(let rows):
                 let lines = rows.enumerated().flatMap { i, cells -> [Node] in
                     let row = Node.row(16, .start, cells.map { words(i == 0 ? "**\($0)**" : $0).filling })
@@ -538,13 +614,14 @@
             func text(_ p: SetupTheme.Palette) -> NSAttributedString {
                 let all = NSMutableAttributedString(string: "")
                 for run in runs {
-                    let part = NSMutableAttributedString(attributedString: styled(run.text, H.sans(12.5, run.bold ? 600 : 400), run.link == nil ? p.soft : p.accent))
+                    let part = NSMutableAttributedString(
+                        attributedString: styled(run.text, H.sans(12.5, run.bold ? 600 : 400), run.link == nil ? p.soft : p.accent))
                     all.append(part)
                 }
                 return all
             }
             let plain = Node.words(text)
-            return Node(size: plain.size) { r, painter in
+            return Size(plain.size).drawn { r, painter in
                 plain.paint(r, painter)
                 var at = 0
                 for run in runs {
@@ -553,8 +630,15 @@
                     guard let link = run.link, let url = URL(string: link) else { continue }
                     for (i, box) in text(painter.p).boxes(of: range, width: r.width).enumerated() {
                         painter.add(
-                            Spot(id: "\(document) \(link) \(r.minX) \(range.location) \(i)", rect: box.offsetBy(dx: r.minX, dy: r.minY), kind: .link, label: run.text) {
-                                if let other = Terms.Document(link: url) { state.reading = other } else if ["https", "mailto"].contains(url.scheme) { NSWorkspace.shared.open(url) }
+                            Spot(
+                                id: "\(document) \(link) \(r.minX) \(range.location) \(i)", rect: box.offsetBy(dx: r.minX, dy: r.minY), kind: .link,
+                                label: run.text
+                            ) {
+                                if let other = Terms.Document(link: url) {
+                                    state.reading = other
+                                } else if ["https", "mailto"].contains(url.scheme) {
+                                    NSWorkspace.shared.open(url)
+                                }
                             })
                     }
                 }
@@ -573,7 +657,9 @@
                     rest = rest.dropFirst(2)
                 } else if c == "[", let middle = rest.range(of: "]("), let end = rest[middle.upperBound...].firstIndex(of: ")") {
                     flush()
-                    out.append(Run(text: String(rest[rest.index(after: rest.startIndex)..<middle.lowerBound]), bold: bold, link: String(rest[middle.upperBound..<end])))
+                    out.append(
+                        Run(text: String(rest[rest.index(after: rest.startIndex)..<middle.lowerBound]), bold: bold, link: String(rest[middle.upperBound..<end]))
+                    )
                     rest = rest[rest.index(after: end)...]
                 } else {
                     plain.append(c)
