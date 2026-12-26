@@ -13,6 +13,7 @@ import DiveKit
     /// The question before an action. It stays until the user answers: nothing goes by itself.
     func ask(_ question: UserAsk.Question, answered: @escaping (Bool) -> Void) {
         close()
+        orb.announce(question.text)
         asked = (hang(QuestionPage(question) { [weak self] in self?.finish($0) }), answered)
         // Esc cancels, whichever app has the keyboard.
         let pressed: (NSEvent) -> Void = { [weak self] event in

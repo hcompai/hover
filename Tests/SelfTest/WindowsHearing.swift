@@ -21,4 +21,18 @@
         }
         return 0
     }
+
+    /// `SelfTest --update INSTALLER VERSION`: what Hover would do with this installer if it were VERSION, signed by the same as the
+    /// Hover installed here. Installs it when it passes.
+    func update(_ file: URL, over version: String) -> Int32 {
+        let installed = URL.applicationSupportDirectory.appendingPathComponent("Programs/Hover/Hover.exe")
+        guard let signer = Release.signer(of: installed, online: false) else { print("the Hover installed here is not signed"); return 1 }
+        let release = Release(version: Release.version(of: file) ?? "0.0", address: file, sha256: "", size: 1)
+        do {
+            try Release.checked(file, release, signer: signer, current: version).install(reopens: true)
+            print("installing \(release.version) by \(signer)")
+            return 0
+        } catch Release.Failure.refused(let why) { print("refused: \(why)") } catch { print("\(error)") }
+        return 1
+    }
 #endif

@@ -38,7 +38,7 @@
 
     /// What can be pressed or typed in, where it was last drawn.
     struct Spot {
-        enum Kind { case button, field, toggle, link }
+        enum Kind { case button, field, toggle, link, text }
         let id: String, rect: CGRect, kind: Kind, label: String
         var isOn = false, isDefault = false, isCancel = false, enabled = true
         let press: () -> Void
@@ -81,7 +81,11 @@
                 let s = text(SetupTheme.light).boundingRect(with: CGSize(width: width, height: 1e5), options: .usesLineFragmentOrigin).size
                 return CGSize(width: min(width, s.width.rounded(.up)), height: s.height.rounded(.up))
             }
-            return Size(box).drawn { r, _ in text(Board.palette).draw(with: r, options: .usesLineFragmentOrigin) }
+            return Size(box).drawn { r, painter in
+                let words = text(painter.p)
+                words.draw(with: r, options: .usesLineFragmentOrigin)
+                painter.add(Spot(id: "text", rect: r, kind: .text, label: words.string, press: {}))
+            }
         }
         static func text(
             _ words: String, _ size: CGFloat, _ weight: Weight = .regular, _ ink: KeyPath<SetupTheme.Palette, NSColor> = \.ink, side: NSTextAlignment = .left
@@ -419,6 +423,7 @@
                 came = ProcessInfo.processInfo.systemUptime
                 (offsets, ring, hot, down) = ([:], nil, nil, nil)
                 needsDisplay = true
+                DispatchQueue.main.async { [weak self] in self?.window?.contentChanged() }
             }
         }
         private var came = ProcessInfo.processInfo.systemUptime
@@ -535,11 +540,34 @@
             return true
         }
 
+        // MARK: for screen readers
+
+        override func spoken() -> [Spoken] {
+            // The words of a button or a box are its name, already.
+            let named = spots.filter { $0.kind != .text }
+            return spots.filter { spot in spot.kind != .text || !named.contains { $0.kind != .link && $0.rect.contains(spot.rect) } }.map { spot in
+                let kind: Spoken.Kind =
+                    switch spot.kind {
+                    case .button: .button
+                    case .field: .field
+                    case .toggle: .toggle
+                    case .link: .link
+                    case .text: .text
+                    }
+                var out = Spoken(kind, spot.label, convert(spot.rect, to: nil))
+                (out.isOn, out.enabled, out.focused) = (spot.isOn, spot.enabled, spot.id == (focus ?? ring))
+                if let field = fields[spot.id]?.view { (out.secret, out.value) = (field.isSecret, field.isSecret ? "" : field.string) }
+                out.press = spot.press
+                out.focus = { [weak self] in self?.choose(spot) }
+                return out
+            }
+        }
+
         // MARK: the pointer
 
         private func spot(at event: NSEvent) -> Spot? {
             let p = convert(event.locationInWindow, from: nil)
-            return spots.last { $0.rect.contains(p) }
+            return spots.last { $0.kind != .text && $0.rect.contains(p) }
         }
         override func mouseMoved(with event: NSEvent) {
             let found = spot(at: event), id = found.flatMap { $0.enabled && $0.kind != .field ? $0.id : nil }
@@ -573,9 +601,12 @@
 
         private func escape() { if let cancel = spots.last(where: { $0.isCancel && $0.enabled }) { cancel.press() } else { onEscape?() } }
         private func step(_ by: Int) {
-            let all = spots.filter(\.enabled)
+            let all = spots.filter { $0.enabled && $0.kind != .text }
             guard !all.isEmpty else { return }
             let now = all.firstIndex { $0.id == (focus ?? ring) }, next = all[((now ?? (by > 0 ? -1 : 0)) + by + all.count) % all.count]
+            choose(next)
+        }
+        private func choose(_ next: Spot) {
             if next.kind == .field, let view = fields[next.id]?.view {
                 ring = nil
                 window?.makeFirstResponder(view)
@@ -583,6 +614,7 @@
             } else {
                 ring = next.id
                 window?.makeFirstResponder(self)
+                window?.focusMoved()
             }
             needsDisplay = true
         }

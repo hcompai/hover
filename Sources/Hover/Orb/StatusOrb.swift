@@ -158,6 +158,13 @@ import DiveKit
         DispatchQueue.main.asyncAfter(deadline: .now() + hold, execute: work)
     }
 
+    /// Read aloud by a screen reader, where macOS does not do it by itself.
+    func announce(_ text: String) {
+        #if os(Windows)
+            panel.announce(text)
+        #endif
+    }
+
     /// Words that go by themselves are up: what Hover is doing waits until they are read.
     var noticing: Bool { noticeTimer != nil }
     func endNotice() {

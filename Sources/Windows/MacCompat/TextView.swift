@@ -338,6 +338,15 @@ open class NSTextView: NSView {
         ImmSetCompositionWindow(context, &form)
     }
 
+    open override func spoken() -> [Spoken] {
+        guard !isHidden else { return [] }
+        var own = Spoken(isEditable ? .field : .text, isEditable ? accessibleLabel : string, convert(bounds, to: nil))
+        own.value = isSecret ? "" : string
+        (own.secret, own.focused, own.enabled) = (isSecret, window?.firstResponder === self, isEditable)
+        own.focus = { [weak self] in self.map { _ = $0.window?.makeFirstResponder($0) } }
+        return [own]
+    }
+
     // MARK: drawing
 
     open func drawInsertionPoint(in rect: CGRect, color: NSColor, turnedOn: Bool) {

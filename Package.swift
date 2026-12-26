@@ -26,7 +26,7 @@ let package = Package(
     let system = [
         "ole32", "oleaut32", "uiautomationcore", "user32", "dwmapi", "version", "shlwapi", "shell32", "advapi32", "winhttp", "ws2_32", "gdi32", "windowscodecs",
         "windowsapp", "avrt", "crypt32", "mf", "mfplat", "mfreadwrite", "mfuuid", "msdmo", "dmoguids", "wmcodecdspuuid", "sapi", "strmiids", "oleacc",
-        "userenv", "elscore", "d2d1", "d3d11", "dcomp", "dwrite", "shcore", "dxguid", "dxgi", "imm32", "comctl32", "comdlg32",
+        "userenv", "elscore", "d2d1", "d3d11", "dcomp", "dwrite", "shcore", "wintrust", "dxguid", "dxgi", "imm32", "comctl32", "comdlg32",
     ]
     let apple = [
         "AppKit", "ApplicationServices", "AudioToolbox", "AVFAudio", "AVFoundation", "CoreAudio", "CoreGraphics", "CoreImage", "CoreMedia", "CoreML",

@@ -14,6 +14,7 @@
             NSApplication.useRealPixels()
             NSApplication.name("HCompany.Hover")
             MainActor.assumeIsolated {
+                if CommandLine.arguments.dropFirst() == ["--erase"] { exit(AppDelegate.erase()) }
                 guard OneAtATime.begin(with: link ?? "", heard: heard) else { exit(0) }
                 SettingsFile.open(URL.applicationSupportDirectory.appendingPathComponent("Hover/settings.plist"))
                 H.registerFonts()  // before any view is built
@@ -23,6 +24,7 @@
                     SystemCursor.hidden = false
                     app.menuBarIcon?.remove()
                     SettingsFile.current?.synchronize()
+                    if !NSApplication.isWindowsClosing { app.updates.finish() }
                 }
                 // From inside the loop, as everything that follows.
                 DispatchQueue.main.async {

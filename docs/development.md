@@ -1,6 +1,6 @@
 # Developing Hover
 
-[Hover](../README.md) · [Regression tests](#regression-tests) · [Benchmarks](#benchmark) · [Models](models.md)
+[Hover](../README.md) · [Windows](windows.md) · [Regression tests](#regression-tests) · [Benchmarks](#benchmark) · [Models](models.md)
 
 ## Build from source
 

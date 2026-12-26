@@ -8,6 +8,8 @@ module CHoverWin {
   header "neural.h"
   header "office.h"
   header "sandbox.h"
+  header "spoken.h"
+  header "trust.h"
   header "words.h"
   export *
 }

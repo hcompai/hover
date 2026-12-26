@@ -9,6 +9,9 @@ import Foundation
 ToolSandbox.serveIfAsked()
 #if os(Windows)
     if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--hear" { exit(await hear(URL(fileURLWithPath: CommandLine.arguments[2]))) }
+    if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "--update" {
+        exit(update(URL(fileURLWithPath: CommandLine.arguments[2]), over: CommandLine.arguments[3]))
+    }
 #endif
 
 var failures = 0, checks = 0
@@ -135,6 +138,7 @@ await finalActionChecks()
 await caretOrDigitChecks()
 await playButtonChecks()
 await domainIndependentChecks()
+windowsReleaseChecks()
 
 print(failures == 0 ? "✓ \(checks) checks passed" : "✗ \(failures) of \(checks) checks failed")
 exit(failures == 0 ? 0 : 1)

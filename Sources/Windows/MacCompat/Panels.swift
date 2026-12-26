@@ -204,6 +204,7 @@ let touchClass = "HoverTouch", faceClass = "HoverFace"
         var off = true
         DwmSetWindowAttribute(made, DWORD(DWMWA_TRANSITIONS_FORCEDISABLED.rawValue), &off, DWORD(MemoryLayout<Bool>.size))
         Self.windows[made] = self
+        hv_spoken_open(Int64(Int(bitPattern: made)), Self.spoken)
         return made
     }
     /// What Hover shows is not part of what it looks at, nor of what the user shares.
@@ -216,6 +217,7 @@ let touchClass = "HoverTouch", faceClass = "HoverFace"
     private func release() {
         if let stage { hv_stage_free(stage) }
         for hwnd in Set([face, touch].compactMap { $0 }) {
+            hv_spoken_close(Int64(Int(bitPattern: hwnd)))
             Self.windows[hwnd] = nil
             DestroyWindow(hwnd)
         }
@@ -238,6 +240,7 @@ let touchClass = "HoverTouch", faceClass = "HoverFace"
         }
         Self.exclude(made)
         Self.windows[made] = self
+        hv_spoken_open(Int64(Int(bitPattern: made)), Self.spoken)
         return made
     }
     private func paintTitle() {
@@ -413,6 +416,7 @@ let touchClass = "HoverTouch", faceClass = "HoverFace"
         firstResponder = responder
         if isKeyWindow { responder?.focused(true) }
         changed()
+        focusMoved()
         return true
     }
     /// To be given the keyboard once it is on the screen.
@@ -445,6 +449,45 @@ let touchClass = "HoverTouch", faceClass = "HoverFace"
     private func giveBack() {
         if let before, IsWindow(before), GetForegroundWindow().map({ Self.windows[$0] != nil }) ?? true { Foreground.give(to: before) }
         before = nil
+    }
+
+    // MARK: for screen readers
+
+    private static let spoken = hv_spoken_source(
+        list: { window, sink, to in
+            MainActor.assumeIsolated {
+                guard let hwnd = HWND(bitPattern: Int(window)), let mine = NSWindow.windows[hwnd], let sink, mine.isVisible else { return }
+                for item in mine.contentView?.spoken() ?? [] {
+                    let r = mine.screen?.pixels(mine.convertToScreen(item.rect)) ?? .zero
+                    item.label.withCString(encodedAs: UTF16.self) { name in
+                        item.value.withCString(encodedAs: UTF16.self) { value in
+                            var out = hv_spoken(
+                                kind: item.kind.rawValue, x: r.minX, y: r.minY, width: r.width, height: r.height, on: item.isOn, enabled: item.enabled,
+                                focused: item.focused && mine.isKeyWindow, secret: item.secret, name: name, value: value)
+                            sink(to, &out)
+                        }
+                    }
+                }
+            }
+        },
+        act: { window, index, focus in
+            // Not from inside the question: what it does may close the window.
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let hwnd = HWND(bitPattern: Int(window)), let items = NSWindow.windows[hwnd]?.contentView?.spoken(),
+                        items.indices.contains(Int(index))
+                    else { return }
+                    if focus { items[Int(index)].focus?() } else { items[Int(index)].press?() }
+                }
+            }
+        })
+    /// The keyboard went to another thing in it.
+    public func focusMoved() { if let hwnd = touch ?? face { hv_spoken_changed(Int64(Int(bitPattern: hwnd)), true) } }
+    /// It shows other things.
+    public func contentChanged() { if let hwnd = touch ?? face { hv_spoken_changed(Int64(Int(bitPattern: hwnd)), false) } }
+    /// Read aloud by a screen reader.
+    public func announce(_ words: String) {
+        if let face { words.withCString(encodedAs: UTF16.self) { hv_spoken_say(Int64(Int(bitPattern: face)), $0) } }
     }
 
     // MARK: what it hears
@@ -591,6 +634,9 @@ let touchClass = "HoverTouch", faceClass = "HoverFace"
             NotificationCenter.default.post(name: on ? Self.didBecomeKeyNotification : Self.didResignKeyNotification, object: self)
             if !on, isVisible { settle() }
             return 0
+        case WM_GETOBJECT:
+            let answer = hv_spoken_answer(Int64(Int(bitPattern: hwnd)), UInt64(w), Int64(l))
+            return answer == 0 ? nil : LRESULT(answer)
         case WM_CLOSE:
             // Alt+F4 in the orb's text field is not a wish to end Hover.
             if isTitled { close(); onClose?() }
@@ -719,7 +765,14 @@ enum Foreground {
             return 0
         case WM_ENDSESSION:
             // Windows closes: this is the last thing Hover hears.
-            if w != 0 { NSApplication.shared.terminate(nil) }
+            if w != 0 {
+                NSApplication.isWindowsClosing = true
+                NSApplication.shared.terminate(nil)
+            }
+            return 0
+        case WM_CLOSE:
+            // The installer or the uninstaller needs the files.
+            NSApplication.shared.terminate(nil)
             return 0
         default: return listeners[message]?(w, l)
         }
@@ -794,6 +847,8 @@ public final class NSApplication: Sendable {
     public static let didChangeScreenParametersNotification = Notification.Name("NSApplicationDidChangeScreenParametersNotification")
     public var windows: [OwnWindow] { DesktopWindow.onScreen().filter { DesktopWindow.owner($0) == getpid() }.map(OwnWindow.init) }
 
+    /// The session ends, and not only Hover.
+    @MainActor public internal(set) static var isWindowsClosing = false
     /// Called before the program ends.
     @MainActor public static var willTerminate: (() -> Void)?
     /// The window that waits for an answer.
@@ -986,6 +1041,14 @@ extension NSWorkspace {
             return 1
         }
         return true
+    }
+    /// Asks the one that runs to end, and waits for it.
+    public static func end() {
+        for i in 0..<100 {
+            guard let window = "HoverHeart".withCString(encodedAs: UTF16.self, { FindWindowW($0, nil) }) else { return }
+            if i == 0 { PostMessageW(window, UINT(WM_CLOSE), 0, 0) }
+            Sleep(100)
+        }
     }
     private static func tell(_ words: String) {
         // The first one may still be opening.

@@ -34,6 +34,16 @@ public final class NSAppearance: @unchecked Sendable {
     public init?(named: Name) {}
 }
 
+/// Something a screen reader can read, or press.
+@MainActor public struct Spoken {
+    public enum Kind: Int32, Sendable { case text = 0, button, toggle, field, link }
+    public var kind: Kind, label: String, value = "", rect: CGRect
+    public var isOn = false, enabled = true, focused = false, secret = false
+    public var press: (() -> Void)?, focus: (() -> Void)?
+    /// `rect`: in the window, `y` going up.
+    public init(_ kind: Kind, _ label: String, _ rect: CGRect) { (self.kind, self.label, self.rect) = (kind, label, rect) }
+}
+
 @MainActor open class NSView: NSResponder {
     public struct AutoresizingMask: OptionSet, Sendable {
         public let rawValue: Int
@@ -135,6 +145,16 @@ public final class NSAppearance: @unchecked Sendable {
     public var toolTip: String?
     /// The pointer over it.
     open var cursor: NSCursor { .arrow }
+
+    /// What a screen reader finds in it, in the order of reading. A view that says its own name is read whole.
+    open func spoken() -> [Spoken] {
+        guard !isHidden, alphaValue > 0.3 else { return [] }
+        let inside = subviews.flatMap { $0.spoken() }
+        guard isAccessible, !accessibleLabel.isEmpty else { return inside }
+        var own = Spoken(accessibleRole == .button ? .button : .text, accessibleLabel, convert(bounds, to: nil))
+        own.press = { [weak self] in _ = self?.accessibilityPerformPress() }
+        return [own] + inside
+    }
 
     // MARK: looks
 
@@ -273,6 +293,9 @@ open class NSTextField: NSView {
     }
     public var cell: Cell? { Cell(field: self) }
 
+    open override func spoken() -> [Spoken] {
+        isHidden || alphaValue < 0.3 || stringValue.isEmpty ? [] : [Spoken(.text, stringValue, convert(bounds, to: nil))]
+    }
     open override func draw(_ dirtyRect: CGRect) {
         guard !stringValue.isEmpty, let canvas = NSGraphicsContext.current?.context.canvas, let words = layout(max(1, bounds.width - 2 * Self.margin)) else {
             return

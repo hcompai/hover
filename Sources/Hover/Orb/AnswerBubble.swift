@@ -42,6 +42,7 @@ import DiveKit
         self.action = action
         let (drop, page) = shown ?? open()
         page.write(reply, complete: final)
+        if final { orb.announce(reply) }
         page.action = action == nil ? nil : { [weak self] in self?.press() }
         drop.life = final && !stays ? min(30, 4.5 + CGFloat(reply.count) / 20) : nil
         drop.refresh()
