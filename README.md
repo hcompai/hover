@@ -101,7 +101,7 @@ to reset a preference. See [Preferences.swift](Sources/DiveKit/Preferences.swift
 | `spokenLanguage fr` | automatic | The only language to expect in speech (Hover → Spoken Input). Not set, each sentence is recognised in its own |
 | `silenceMs -int MS` | `550` | Base silence after a sentence. Short commands use a separate threshold. |
 | `turnSettleMs -int MS` | `400` | A spoken request acts no sooner than this after your turn ends; if you go on meanwhile, the whole sentence becomes one request |
-| `maxWidth -int PX` | `1120` | Screenshot width sent to Holo (as precise as 1280 on the click bench, ~150 ms faster) |
+| `maxWidth -int PX` | `1920` | Largest width of the screenshots sent to Holo; a smaller screen is sent at one pixel per point. `1120` makes a step 0.1–0.2 s faster, but Holo misses more small text and small targets on a large screen |
 | `settle -float S` | `1.0` | Max wait for the screen to settle after actions |
 | `settleSustained -bool NO` | on | While waiting for the screen to settle, ignore only what keeps moving (a video, an ad); off, everything that changed in the 0.7 s before an action is ignored, a closing dialog included |
 | `warmRamp -bool NO` | on | Before a task, ramp the connection up with one 512 KB request the server turns down (first request of a task ~0.45 s faster from Europe) |

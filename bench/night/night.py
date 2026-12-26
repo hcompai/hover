@@ -35,13 +35,13 @@ RTB = (
 GAMES = ["gomoku", "gh_evolve"] if RTB else []
 KEY = [l.split("=", 1)[1].strip() for l in open(HERE.parents[1] / ".env.holo") if l.startswith("HOLO_API_KEY=")][0]
 PROMPT = json.load(open(HERE / "hover-prompt.json"))
-W, H = 1280, 800
+W, H = map(int, os.environ.get("HP_SCREEN", "1280x800").split("x"))  # the page, e.g. 2560x1440
 MODEL = os.environ.get("MODEL", "holo4-27b")
 MODEL = os.environ.get("HP_MODEL", MODEL)
 API_URL = (
     os.environ.get("HP_BASE_URL", "https://api.eu.hcompany.ai/v1").rstrip("/") + "/chat/completions"
 )  # like Hover: the EU region
-SHOT_W = int(os.environ.get("HP_WIDTH", "1120"))  # screenshot width sent (Hover: 1120)
+SHOT_W = int(os.environ.get("HP_WIDTH", "1920"))  # largest screenshot width sent (Hover: 1920)
 KEEP = int(os.environ.get("HP_KEEP", "2"))  # earlier screenshots kept, downscaled
 COMPACT = int(os.environ.get("HP_COMPACT", "0"))  # keep this many recent steps verbatim, summarise older (0: off)
 RTWEB = "http://localhost:5091"
