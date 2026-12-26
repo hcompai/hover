@@ -16,7 +16,8 @@ bool hv_image_encode(const uint8_t *pixels, int32_t width, int32_t height, int32
 void hv_image_scale(const uint8_t *from, int32_t width, int32_t height, int32_t stride, uint8_t *to, int32_t to_width, int32_t to_height,
                     int32_t to_stride);
 void hv_image_gray(const uint8_t *from, int32_t width, int32_t height, int32_t stride, uint8_t *to, int32_t to_stride);
-void hv_image_text(uint8_t *pixels, int32_t width, int32_t height, const wchar_t *text, int32_t x, int32_t y, int32_t size, uint32_t rgb);
+/// The width of the text. Draws nothing without pixels.
+int32_t hv_image_text(uint8_t *pixels, int32_t width, int32_t height, const wchar_t *text, int32_t x, int32_t y, int32_t size, bool bold, uint32_t rgb);
 
 typedef struct {
   int32_t x, y, width, height;

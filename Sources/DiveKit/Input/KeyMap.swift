@@ -52,6 +52,9 @@ public enum KeyMap {
         case "shift": return (CGKeyCode(kVK_Shift), .maskShift)
         case "alt", "option", "opt": return (CGKeyCode(kVK_Option), .maskAlternate)
         case "ctrl", "control": return (CGKeyCode(kVK_Control), .maskControl)
+        #if os(Windows)
+            case "win": return (CGKeyCode(kVK_Control), .maskControl)
+        #endif
         case "fn": return (CGKeyCode(kVK_Function), .maskSecondaryFn)
         default: return nil
         }

@@ -84,7 +84,8 @@ extension SoundOutput {
         /// Nil when the Mac has no sound output.
         init?() {
             let system = AudioObjectID(kAudioObjectSystemObject)
-            guard let id = Self.read(kAudioHardwarePropertyDefaultOutputDevice, of: system, scope: kAudioObjectPropertyScopeGlobal, as: AudioObjectID(0)), id != 0
+            guard let id = Self.read(kAudioHardwarePropertyDefaultOutputDevice, of: system, scope: kAudioObjectPropertyScopeGlobal, as: AudioObjectID(0)),
+                id != 0
             else { return nil }
             device = id
         }

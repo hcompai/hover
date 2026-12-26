@@ -101,3 +101,9 @@ public func rename(_ old: String, _ new: String) -> Int32 {
 public func getpid() -> pid_t { pid_t(GetCurrentProcessId()) }
 
 @discardableResult public func CFPreferencesAppSynchronize(_ name: CFString) -> Bool { UserDefaults.standard.synchronize() }
+
+@discardableResult public func setenv(_ name: String, _ value: String, _ overwrite: Int32) -> Int32 {
+    if overwrite == 0, ProcessInfo.processInfo.environment[name] != nil { return 0 }
+    return _putenv_s(name, value)
+}
+@discardableResult public func unsetenv(_ name: String) -> Int32 { _putenv_s(name, "") }

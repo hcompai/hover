@@ -117,7 +117,7 @@ import Foundation
         "the name before a request does not hide it")
     do {
         let files = FileManager.default
-        let library = files.temporaryDirectory.appendingPathComponent("hover-former-name-\(getpid())")
+        let library = files.temporaryDirectory.appendingPathComponent("hover-former-name-\(ProcessInfo.processInfo.processIdentifier)")
         defer { try? files.removeItem(at: library) }
         func file(_ path: String) -> URL { library.appendingPathComponent(path) }
         func write(_ path: String) {
@@ -141,7 +141,7 @@ import Foundation
     check(Agent.intentKey("turn on dark mode") != Agent.intentKey("turn on light mode"), "different requests differ")
 
     do {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hover-selftest-\(getpid())")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("hover-selftest-\(ProcessInfo.processInfo.processIdentifier)")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let file = dir.appendingPathComponent(".env.holo")
         try? "# comment\nexport HOLO_API_KEY=\"hk-test\"\n".write(to: file, atomically: true, encoding: .utf8)

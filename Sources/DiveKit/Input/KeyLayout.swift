@@ -154,6 +154,22 @@ struct KeyPress: Equatable {
                 return KeyPress(code: CGKeyCode(c == "[" ? kVK_LeftArrow : kVK_RightArrow), flags: asked)
             }
         }
+        #if os(Windows)
+            if let s = stroke, isShortcut {
+                // A program takes a shortcut for the letter or the digit of its key: on a French keyboard "-" is on the 6, and Ctrl+6 is
+                // another tab. The keypad has its own + and -.
+                let taken = layout?.commandCharacter(s.code)
+                if isCommand, taken != c, !(c == "=" && taken == "+") {
+                    guard let pad = [Character("="): kVK_ANSI_KeypadPlus, "-": kVK_ANSI_KeypadMinus][c] else {
+                        throw InputError("\(name(asked, main)) is not on the user's keyboard layout. Use a menu or a button.")
+                    }
+                    return KeyPress(code: CGKeyCode(pad), flags: asked)
+                }
+            } else if stroke?.extra.contains(.maskAlternate) == true {
+                // AltGr: typed as text, as the left Alt would open a menu.
+                return KeyPress(code: position, flags: asked, text: main)
+            }
+        #endif
         if stroke == nil {
             // No such character here (a Cyrillic or Arabic layout): the key of the layout macOS falls back to.
             layout = layouts.ascii
@@ -172,7 +188,11 @@ struct KeyPress: Equatable {
 
     /// ⌘⇧3 to ⌘⇧6, which macOS takes by position before any app sees them.
     private static func takesScreenshot(_ code: CGKeyCode, _ flags: CGEventFlags) -> Bool {
-        flags.contains([.maskCommand, .maskShift]) && !flags.contains(.maskAlternate) && [20, 21, 23, 22].contains(code)
+        #if os(Windows)
+            return false  // Ctrl+Shift+3 takes none there
+        #else
+            return flags.contains([.maskCommand, .maskShift]) && !flags.contains(.maskAlternate) && [20, 21, 23, 22].contains(code)
+        #endif
     }
 
     /// What the front app will take this press for, e.g. "cmd+q"; nil when it is not a ⌘ shortcut.

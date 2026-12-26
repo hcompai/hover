@@ -131,9 +131,13 @@ public final class NWConnection: @unchecked Sendable {
 
 // MARK: addresses, as the Darwin module names them
 
+// swift-format-ignore: TypeNamesShouldBeCapitalized
 public typealias addrinfo = WinSDK.ADDRINFOA
+// swift-format-ignore: TypeNamesShouldBeCapitalized
 public typealias in_addr = WinSDK.in_addr
+// swift-format-ignore: TypeNamesShouldBeCapitalized
 public typealias in6_addr = WinSDK.in6_addr
+// swift-format-ignore: TypeNamesShouldBeCapitalized
 public typealias socklen_t = Int32
 extension WinSDK.in_addr { public var s_addr: UInt32 { S_un.S_addr } }
 public let AF_INET = WinSDK.AF_INET, AF_INET6 = WinSDK.AF_INET6, SOCK_STREAM = WinSDK.SOCK_STREAM

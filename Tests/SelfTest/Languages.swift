@@ -119,7 +119,7 @@ import Foundation
         "Ouvre Safari.", "Lance l'app Calculator", "Peux-tu ouvrir Safari ?", "Öffne Safari", "Abre Safari", "Apri Safari", "Otwórz Safari",
         "Safariを開いて", "Safari 열어줘",
     ]
-    for text in openings {
+    for text in openings.map(withAppsHere) {
         check(LocalIntent.match(text) != nil, "“\(text)” opens the app at once")
     }
     check(

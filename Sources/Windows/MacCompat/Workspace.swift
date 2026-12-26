@@ -52,6 +52,7 @@ struct ProgramIdentity: Equatable {
         "mintty.exe": ("com.apple.Terminal", "Git Bash"), "putty.exe": ("com.apple.Terminal", "PuTTY"),
         "alacritty.exe": ("org.alacritty", "Alacritty"), "wezterm-gui.exe": ("com.github.wez.wezterm", "WezTerm"), "hyper.exe": ("co.zeit.hyper", "Hyper"),
         "warp.exe": ("dev.warp.Warp", "Warp"),
+        "shellexperiencehost.exe": ("com.apple.notificationcenterui", "Notifications"), "shellhost.exe": ("com.apple.notificationcenterui", "Notifications"),
         "explorer.exe": ("com.apple.finder", "File Explorer"), "systemsettings.exe": ("com.apple.systempreferences", "Settings"),
         "outlook.exe": ("com.microsoft.Outlook", "Outlook"), "olk.exe": ("com.microsoft.Outlook", "Outlook"),
         "hxoutlook.exe": ("com.apple.mail", "Mail"), "thunderbird.exe": ("org.mozilla.thunderbird", "Thunderbird"),

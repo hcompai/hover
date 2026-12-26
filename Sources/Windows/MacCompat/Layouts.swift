@@ -24,6 +24,19 @@ private let known: [(name: String, klid: String)] = [
 
 private func load(_ klid: String) -> HKL? { klid.withCString(encodedAs: UTF16.self) { LoadKeyboardLayoutW($0, UINT(KLF_NOTELLSHELL)) } }
 
+private func registered() -> [String] {
+    var root: HKEY?
+    let path = "SYSTEM\\CurrentControlSet\\Control\\Keyboard Layouts"
+    guard path.withCString(encodedAs: UTF16.self, { RegOpenKeyExW(HKEY_LOCAL_MACHINE, $0, 0, 0x20019, &root) }) == ERROR_SUCCESS else { return [] }
+    defer { RegCloseKey(root) }
+    var out: [String] = [], name = [WCHAR](repeating: 0, count: 64), size = DWORD(64), i: DWORD = 0
+    while RegEnumKeyExW(root, i, &name, &size, nil, nil, nil, nil) == ERROR_SUCCESS {
+        out.append(String(decodingCString: name, as: UTF16.self))
+        (size, i) = (64, i + 1)
+    }
+    return out
+}
+
 private func source(_ layout: HKL?) -> Unmanaged<TISInputSource>? {
     guard let layout else { return nil }
     return .passRetained(TISInputSource("hkl.\(String(UInt(bitPattern: layout), radix: 16))", layout))
@@ -50,6 +63,11 @@ public func TISCopyCurrentASCIICapableKeyboardInputSource() -> Unmanaged<TISInpu
 
 public func TISCreateInputSourceList(_ filter: CFDictionary, _ all: Bool) -> Unmanaged<CFArray>? {
     let id = filter[kTISPropertyInputSourceID] as? String
+    // All of them: those Windows comes with.
+    if id == nil {
+        let every = registered().compactMap { klid in load(klid).map { TISInputSource("com.apple.keylayout." + klid, $0) } }
+        return .passRetained(every)
+    }
     let found = known.filter { id == nil || id == "com.apple.keylayout." + $0.name }
     return .passRetained(found.compactMap { entry in load(entry.klid).map { TISInputSource("com.apple.keylayout." + entry.name, $0) } })
 }

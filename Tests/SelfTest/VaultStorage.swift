@@ -99,10 +99,16 @@ private func uninstallChecks(in home: URL) {
         }
     }
     func there(_ path: String) -> Bool { fm.fileExists(atPath: home.appendingPathComponent(path).path) }
-    let shared = ["Library/Logs/Hover/1/log.jsonl", "Library/Application Support/Hover/AppPreferences/a.txt", ".cache/parakeet/parakeet_vocab.json"]
-    let own = ["Library/Application Support/io.holodive.agent/vault.sealed", "Library/Caches/io.holodive.agent/a"]
-    let preview = "Library/Application Support/io.holodive.agent.preview/vault.sealed"
-    let others = ["Library/Application Support/Other/a", "Library/Logs/other.log", ".cache/other/a"]
+    #if os(Windows)
+        let shared = ["AppData/Local/Hover/Logs/1/log.jsonl", "AppData/Local/Hover/AppPreferences/a.txt", "AppData/Local/Hover/Parakeet/vocab.txt"]
+        let own = ["AppData/Local/io.holodive.agent/vault.sealed"], preview = "AppData/Local/io.holodive.agent.preview/vault.sealed"
+        let others = ["AppData/Local/Other/a", "AppData/Roaming/Hover/a", "Documents/Hover/a"]
+    #else
+        let shared = ["Library/Logs/Hover/1/log.jsonl", "Library/Application Support/Hover/AppPreferences/a.txt", ".cache/parakeet/parakeet_vocab.json"]
+        let own = ["Library/Application Support/io.holodive.agent/vault.sealed", "Library/Caches/io.holodive.agent/a"]
+        let preview = "Library/Application Support/io.holodive.agent.preview/vault.sealed"
+        let others = ["Library/Application Support/Other/a", "Library/Logs/other.log", ".cache/other/a"]
+    #endif
     make(shared + own + [preview] + others)
     check(Uninstall.erase(home: home, bundle: "io.holodive.agent.preview").isEmpty && !there(preview), "a preview build deletes its own keys")
     check((shared + own).allSatisfy(there), "and leaves the installed app's files")

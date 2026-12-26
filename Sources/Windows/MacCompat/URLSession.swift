@@ -359,6 +359,10 @@ open class URLSessionTask: NSObject, WireSink, URLProtocolClient, @unchecked Sen
             lock.unlock()
             return DispatchQueue.global().async { mock.startLoading() }
         }
+        if request.url?.isFileURL == true, self is URLSessionDownloadTask {
+            lock.unlock()
+            return DispatchQueue.global().async { self.copy(request.url!) }
+        }
         var headers: [String: String] = [:]
         for (name, value) in session.configuration.httpAdditionalHeaders ?? [:] { headers["\(name)"] = "\(value)" }
         for (name, value) in request.allHTTPHeaderFields ?? [:] {
@@ -373,6 +377,14 @@ open class URLSessionTask: NSObject, WireSink, URLProtocolClient, @unchecked Sen
         if !failed { watch(timeout) }
         lock.unlock()
         if failed { done(.unsupportedURL) }
+    }
+
+    /// A file of this PC, for a download only.
+    private func copy(_ file: URL) {
+        guard let data = try? Data(contentsOf: file) else { return done(.fileDoesNotExist) }
+        head(HTTPURLResponse(url: file, statusCode: 200, httpVersion: nil, headerFields: ["Content-Length": "\(data.count)"])!, remote: "", http2: false)
+        self.data(data)
+        done(nil)
     }
 
     /// The delegates that hear about this task.

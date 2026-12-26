@@ -38,7 +38,10 @@ bool mayRun(PSID container, const wchar_t *program) {
 hv_sandbox *hv_sandbox_start(const uint16_t *path, uint64_t memory) {
   auto program = (const wchar_t *)path;
   PSID container = nullptr;
-  if (FAILED(DeriveAppContainerSidFromAppContainerName(name, &container))) return nullptr;
+  // Windows starts nothing in a container it has no profile for. It is made once for each user.
+  HRESULT made = CreateAppContainerProfile(name, L"Hover tools", L"Runs Hover's own tools, without files or network.", nullptr, 0, &container);
+  if (made == HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS)) made = DeriveAppContainerSidFromAppContainerName(name, &container);
+  if (FAILED(made)) return nullptr;
   mayRun(container, program);
   auto box = new hv_sandbox;
   HANDLE childIn = nullptr, childOut = nullptr;
@@ -92,10 +95,13 @@ hv_sandbox *hv_sandbox_start(const uint16_t *path, uint64_t memory) {
     // An empty environment but for what Windows itself needs: the user's folders and names stay out.
     wchar_t windows[MAX_PATH]{};
     GetWindowsDirectoryW(windows, MAX_PATH);
-    std::wstring environment = L"SystemRoot=" + std::wstring(windows);
+    // It refuses to start a container without LOCALAPPDATA, and replaces it with the container's own folder.
+    std::wstring environment = L"LOCALAPPDATA=" + std::wstring(windows);
+    environment.push_back(0);
+    environment += L"SystemRoot=" + std::wstring(windows);
     environment.push_back(0);
     environment.push_back(0);
-    if (!CreateProcessW(program, line.data(), nullptr, nullptr, TRUE, EXTENDED_STARTUPINFO_PRESENT | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
+    if (!CreateProcessW(program, line.data(), nullptr, nullptr, TRUE, EXTENDED_STARTUPINFO_PRESENT | DETACHED_PROCESS | CREATE_UNICODE_ENVIRONMENT,
                         environment.data(), windows, &start.StartupInfo, &made))
       return false;
     CloseHandle(made.hThread);
@@ -127,6 +133,7 @@ bool hv_sandbox_write(hv_sandbox *box, const uint8_t *bytes, int32_t count) {
 bool hv_sandbox_running(hv_sandbox *box) { return WaitForSingleObject(box->process, 0) == WAIT_TIMEOUT; }
 void hv_sandbox_kill(hv_sandbox *box) { TerminateJobObject(box->job, 1); }
 void hv_sandbox_free(hv_sandbox *box) { delete box; }
+void hv_sandbox_forget(void) { DeleteAppContainerProfile(name); }
 
 // MARK: secrets
 

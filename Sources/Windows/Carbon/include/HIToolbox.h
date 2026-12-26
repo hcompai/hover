@@ -39,6 +39,8 @@ enum {
   kVK_ANSI_8 = 0x1C,
   kVK_ANSI_0 = 0x1D,
   kVK_ANSI_Equal = 0x18,
+  kVK_ANSI_KeypadPlus = 0x45,
+  kVK_ANSI_KeypadMinus = 0x4E,
   kVK_ANSI_Minus = 0x1B,
   kVK_ANSI_RightBracket = 0x1E,
   kVK_ANSI_LeftBracket = 0x21,

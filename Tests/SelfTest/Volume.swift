@@ -61,7 +61,8 @@ import Foundation
     check(await apply(.muted(true), FakeOutput(level: 50, step: 0)).hasPrefix("✗ Not done"), "or ignores mute")
     let screen = FakeOutput(level: nil, muted: nil)
     for change in [VolumeChange.level(30), .by(10), .muted(true)] {
-        check(await apply(change, screen).hasPrefix("✗ This sound output has no volume the Mac can set"), "a screen with its own buttons: \(change)")
+        check(
+            await apply(change, screen).hasPrefix(localWords("✗ This sound output has no volume the Mac can set")), "a screen with its own buttons: \(change)")
     }
     check(await apply(.muted(true), FakeOutput(level: 50, muted: nil)).contains("set to 0 instead"), "a volume without a mute")
 
@@ -85,6 +86,8 @@ import Foundation
         let probe = OutcomeVerifier.Check(kind: .result, request: "Save, then volume 30", claim: "Done", readings: readings, current: Data([1]))
         return String(describing: probe.messages)
     }
-    check(text([reading]).contains(reading) && text([reading]).contains("systemReadings come from the Mac"), "the final check sees what no screenshot shows")
+    check(
+        text([reading]).contains(reading) && text([reading]).contains(localWords("systemReadings come from the Mac")),
+        "the final check sees what no screenshot shows")
     check(!text([]).contains("systemReadings"), "and reads as before without it")
 }

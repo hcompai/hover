@@ -11,6 +11,7 @@ public typealias CFIndex = Int
 public typealias CFTypeID = UInt
 public typealias OSStatus = Int32
 public typealias UniChar = UInt16
+// swift-format-ignore: TypeNamesShouldBeCapitalized
 public typealias pid_t = Int32
 
 public let kCFBooleanTrue: CFTypeRef = true

@@ -40,7 +40,7 @@ public struct Message: Sendable, Equatable {
         self.toolCallID = toolCallID
     }
 
-    public static func system(_ text: String) -> Message { Message(.system, .text(text)) }
+    public static func system(_ text: String) -> Message { Message(.system, .text(localWords(text))) }
     public static func user(_ text: String) -> Message { Message(.user, .text(text)) }
     public static func user(_ parts: [Part]) -> Message { Message(.user, .parts(parts)) }
     public static func assistant(_ text: String) -> Message { Message(.assistant, .text(text)) }

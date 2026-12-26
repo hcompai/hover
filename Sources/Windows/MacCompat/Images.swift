@@ -90,11 +90,19 @@ public struct CGBitmapInfo: OptionSet, Sendable {
 public enum CGInterpolationQuality: Sendable { case `default`, none, low, medium, high }
 
 public final class CGColor: @unchecked Sendable {
-    let r, g, b: Double
-    public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { (r, g, b) = (red, green, blue) }
+    let r, g, b, a: Double
+    public init(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { (r, g, b, a) = (red, green, blue, alpha) }
+    public convenience init(srgbRed r: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { self.init(red: r, green: green, blue: blue, alpha: alpha) }
 }
 
 // MARK: drawing
+
+public struct CGPath: Sendable {
+    let rect: CGRect, radius: Double
+    public init(roundedRect rect: CGRect, cornerWidth: CGFloat, cornerHeight: CGFloat, transform: UnsafePointer<Int>?) {
+        (self.rect, radius) = (rect, min(cornerWidth, cornerHeight))
+    }
+}
 
 /// Its origin is at the bottom left, as on the Mac. A colour context holds BGRA, a grey one a byte a pixel.
 public final class CGContext {
@@ -102,7 +110,53 @@ public final class CGContext {
     private let gray: Bool, store: PixelStore?
     private let own: UnsafeMutablePointer<UInt8>?, target: UnsafeMutablePointer<UInt8>
     public var interpolationQuality = CGInterpolationQuality.default
+    private var fillAlpha = 1.0
     private var fillColor = (r: 0.0, g: 0.0, b: 0.0), strokeColor = (r: 0.0, g: 0.0, b: 0.0), lineWidth = 1.0
+    private var zoom = 1.0
+    /// The same on both axes, for what is filled and written from then on.
+    public func scaleBy(x: CGFloat, y: CGFloat) { (zoom, down) = (zoom * x, y < 0) }
+    /// With a negative scale, `y` goes down from the top: the one move the shared code makes is to that corner.
+    private var down = false
+    public func translateBy(x: CGFloat, y: CGFloat) { precondition(x == 0 && y == CGFloat(height), "only to the top left corner") }
+    private var path: CGPath?
+    public func addPath(_ path: CGPath) { self.path = path }
+    /// Each pixel takes the colour by how much of it the shape covers.
+    public func fillPath() {
+        guard let path else { return }
+        self.path = nil
+        let r = path.rect, radius = min(path.radius, r.width / 2, r.height / 2)
+        func byte(_ v: Double) -> UInt32 { UInt32((min(1, max(0, v)) * 255).rounded()) }
+        let solid = 0xFF00_0000 | byte(fillColor.r) << 16 | byte(fillColor.g) << 8 | byte(fillColor.b)
+        func covers(_ x: Double, _ y: Double) -> Bool {
+            guard x >= r.minX, x < r.maxX, y >= r.minY, y < r.maxY else { return false }
+            let dx = max(r.minX + radius - x, x - (r.maxX - radius), 0), dy = max(r.minY + radius - y, y - (r.maxY - radius), 0)
+            return dx * dx + dy * dy <= radius * radius || dx == 0 || dy == 0
+        }
+        func span(_ from: Double, _ to: Double, _ size: Int) -> Range<Int> {
+            let low = min(size, max(0, Int(from.rounded(.down))))
+            return low..<max(low, min(size, Int(to.rounded(.up))))
+        }
+        for row in span(r.minY, r.maxY, height) {
+            for x in span(r.minX, r.maxX, width) {
+                // Away from the edges and corners, a pixel is wholly in.
+                let within =
+                    Double(x) >= r.minX && Double(x) + 1 <= r.maxX && Double(row) >= r.minY && Double(row) + 1 <= r.maxY
+                    && (Double(x) >= r.minX + radius && Double(x) + 1 <= r.maxX - radius
+                        || Double(row) >= r.minY + radius && Double(row) + 1 <= r.maxY - radius)
+                if within, fillAlpha == 1 {
+                    let y = down ? row : height - 1 - row
+                    (target + y * bytesPerRow + x * 4).withMemoryRebound(to: UInt32.self, capacity: 1) { $0.pointee = solid }
+                    continue
+                }
+                var inside = within ? 16 : 0
+                if !within { for i in 0..<16 where covers(Double(x) + (Double(i % 4) + 0.5) / 4, Double(row) + (Double(i / 4) + 0.5) / 4) { inside += 1 } }
+                guard inside > 0 else { continue }
+                let y = down ? row : height - 1 - row, at = target + y * bytesPerRow + x * 4, part = Double(inside) / 16 * fillAlpha
+                func mix(_ i: Int, _ to: Double) { at[i] = UInt8((Double(at[i]) * (1 - part) + to * 255 * part).rounded()) }
+                mix(0, fillColor.b); mix(1, fillColor.g); mix(2, fillColor.r)
+            }
+        }
+    }
 
     public init?(data: UnsafeMutableRawPointer?, width: Int, height: Int, bitsPerComponent: Int, bytesPerRow: Int, space: CGColorSpace, bitmapInfo: UInt32) {
         guard width > 0, height > 0, width <= 32000, height <= 32000, bitsPerComponent == 8 else { return nil }
@@ -152,8 +206,8 @@ public final class CGContext {
         }
     }
 
-    public func setFillColor(gray: CGFloat, alpha: CGFloat) { fillColor = (gray, gray, gray) }
-    public func setFillColor(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { fillColor = (red, green, blue) }
+    public func setFillColor(gray: CGFloat, alpha: CGFloat) { (fillColor, fillAlpha) = ((gray, gray, gray), alpha) }
+    public func setFillColor(red: CGFloat, green: CGFloat, blue: CGFloat, alpha: CGFloat) { (fillColor, fillAlpha) = ((red, green, blue), alpha) }
     public func setStrokeColor(_ color: CGColor) { strokeColor = (color.r, color.g, color.b) }
     public func setLineWidth(_ width: CGFloat) { lineWidth = width }
 
@@ -168,10 +222,16 @@ public final class CGContext {
         for (i, v) in [c.b, c.g, c.r].enumerated() { p[i] = UInt8(clamping: Int(Double(p[i]) * (1 - share) + v * 255 * share + 0.5)) }
         p[3] = 255
     }
+    public func setFillColor(_ color: CGColor) { (fillColor, fillAlpha) = ((color.r, color.g, color.b), color.a) }
     public func fill(_ rect: CGRect) {
+        if !gray, zoom == 1, !down {
+            path = CGPath(roundedRect: rect.integral, cornerWidth: 0, cornerHeight: 0, transform: nil)
+            return fillPath()
+        }
+        let rect = CGRect(x: rect.minX * zoom, y: rect.minY * zoom, width: rect.width * zoom, height: rect.height * zoom)
         let r = rect.integral.intersection(CGRect(x: 0, y: 0, width: width, height: height))
         guard !r.isNull else { return }
-        for y in Int(r.minY)..<Int(r.maxY) { for x in Int(r.minX)..<Int(r.maxX) { set(x, height - 1 - y, fillColor) } }
+        for y in Int(r.minY)..<Int(r.maxY) { for x in Int(r.minX)..<Int(r.maxX) { set(x, height - 1 - y, fillColor, fillAlpha) } }
     }
     public func strokeEllipse(in rect: CGRect) {
         let cx = rect.midX, cy = Double(height) - rect.midY, rx = rect.width / 2, ry = rect.height / 2
@@ -186,11 +246,15 @@ public final class CGContext {
             }
         }
     }
-    func text(_ words: String, x: Double, y: Double, size: Double, color: CGColor) {
+    func text(_ words: String, x: Double, y: Double, font: NSFont, color: CGColor) {
         guard !gray, bytesPerRow == width * 4 else { return }
         let rgb = UInt32(color.r * 255) << 16 | UInt32(color.g * 255) << 8 | UInt32(color.b * 255)
+        let before = color.a < 1 ? Array(UnsafeBufferPointer(start: target, count: bytesPerRow * height)) : []
+        defer { for (i, old) in before.enumerated() where old != target[i] { target[i] = UInt8(Double(old) * (1 - color.a) + Double(target[i]) * color.a) } }
+        let top = Double(height) - y * zoom - font.lineHeight * zoom
         words.withCString(encodedAs: UTF16.self) {
-            hv_image_text(target, Int32(width), Int32(height), $0, Int32(x), Int32(Double(height) - y - size * 1.33), Int32(size), rgb)
+            _ = hv_image_text(
+                target, Int32(width), Int32(height), $0, Int32(x * zoom), Int32(top), Int32((font.size * zoom).rounded()), font.bold, rgb)
         }
     }
 
@@ -256,12 +320,31 @@ public struct UTType: Sendable, Equatable {
 public final class NSBitmapImageRep {
     public enum FileType: Sendable { case jpeg, png, tiff }
     public enum PropertyKey: Hashable, Sendable { case compressionFactor }
-    private let image: CGImage
-    public init(cgImage: CGImage) { image = cgImage }
-    public func representation(using type: FileType, properties: [PropertyKey: Any]) -> Data? {
-        image.encode(type == .png ? .png : type == .jpeg ? .jpeg : .tiff, quality: properties[.compressionFactor] as? Double ?? 0.8)
+    private let image: CGImage?
+    fileprivate let context: CGContext?
+    public var cgImage: CGImage? { image ?? context?.makeImage() }
+    public init(cgImage: CGImage) { (image, context) = (cgImage, nil) }
+    public struct ColorSpaceName: Sendable { public static let deviceRGB = ColorSpaceName() }
+    /// Something to draw on.
+    public init?(
+        bitmapDataPlanes: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, pixelsWide: Int, pixelsHigh: Int, bitsPerSample: Int, samplesPerPixel: Int,
+        hasAlpha: Bool, isPlanar: Bool, colorSpaceName: ColorSpaceName, bytesPerRow: Int, bitsPerPixel: Int
+    ) {
+        guard bitmapDataPlanes == nil, bitsPerSample == 8,
+            let context = CGContext(
+                data: nil, width: pixelsWide, height: pixelsHigh, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        (image, self.context) = (nil, context)
     }
-    public var tiffRepresentation: Data? { image.encode(.tiff) }
+    public convenience init?(data: Data) {
+        guard let source = CGImageSourceCreateWithData(data, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        self.init(cgImage: image)
+    }
+    public func representation(using type: FileType, properties: [PropertyKey: Any]) -> Data? {
+        cgImage?.encode(type == .png ? .png : type == .jpeg ? .jpeg : .tiff, quality: properties[.compressionFactor] as? Double ?? 0.8)
+    }
+    public var tiffRepresentation: Data? { cgImage?.encode(.tiff) }
 }
 
 // MARK: live pictures
@@ -305,17 +388,39 @@ public func CVPixelBufferGetPixelFormatType(_ b: CVPixelBuffer) -> UInt32 { kCVP
 
 public final class NSColor: @unchecked Sendable {
     let color: CGColor
+    public var cgColor: CGColor { color }
     init(_ color: CGColor) { self.color = color }
+    public convenience init(white: CGFloat, alpha: CGFloat) { self.init(CGColor(red: white, green: white, blue: white, alpha: alpha)) }
+    public convenience init(calibratedHue h: CGFloat, saturation s: CGFloat, brightness b: CGFloat, alpha: CGFloat) {
+        func part(_ n: CGFloat) -> CGFloat {
+            let k = (n + h * 6).truncatingRemainder(dividingBy: 6)
+            return b - b * s * max(0, min(k, 4 - k, 1))
+        }
+        self.init(CGColor(red: part(5), green: part(3), blue: part(1), alpha: alpha))
+    }
+    public func setFill() { NSGraphicsContext.current?.context.setFillColor(color) }
+    public static let black = NSColor(white: 0, alpha: 1), lightGray = NSColor(white: 2.0 / 3, alpha: 1)
+    public static let systemGreen = NSColor(CGColor(red: 0.2, green: 0.78, blue: 0.35, alpha: 1))
+    public static let darkGray = NSColor(white: 1.0 / 3, alpha: 1), systemBlue = NSColor(CGColor(red: 0, green: 0.48, blue: 1, alpha: 1))
+    public func withAlphaComponent(_ alpha: CGFloat) -> NSColor { NSColor(CGColor(red: color.r, green: color.g, blue: color.b, alpha: alpha)) }
+    public static let blue = NSColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
     public static let white = NSColor(CGColor(red: 1, green: 1, blue: 1, alpha: 1))
 }
 public final class NSFont: @unchecked Sendable {
-    let size: Double
-    init(_ size: Double) { self.size = size }
-    public static func boldSystemFont(ofSize size: CGFloat) -> NSFont { NSFont(size) }
+    let size: Double, bold: Bool
+    var lineHeight: Double { size * 1.33 }
+    init(_ size: Double, bold: Bool = false) { (self.size, self.bold) = (size, bold) }
+    public enum Weight: Sendable { case regular, semibold, bold }
+    public static func boldSystemFont(ofSize size: CGFloat) -> NSFont { NSFont(size, bold: true) }
+    public static func systemFont(ofSize size: CGFloat, weight: Weight = .regular) -> NSFont { NSFont(size, bold: weight != .regular) }
 }
 public final class NSGraphicsContext: @unchecked Sendable {
-    let context: CGContext
-    public init(cgContext: CGContext, flipped: Bool) { context = cgContext }
+    let context: CGContext, flipped: Bool
+    public init(cgContext: CGContext, flipped: Bool) { (context, self.flipped) = (cgContext, flipped) }
+    public convenience init?(bitmapImageRep rep: NSBitmapImageRep) {
+        guard let context = rep.context else { return nil }
+        self.init(cgContext: context, flipped: false)
+    }
     private static let key = "hover.graphics", saved = "hover.graphics.saved"
     public static var current: NSGraphicsContext? {
         get { Thread.current.threadDictionary[key] as? NSGraphicsContext }
@@ -328,8 +433,58 @@ extension NSAttributedString.Key {
     public static let font = NSAttributedString.Key("NSFont"), foregroundColor = NSAttributedString.Key("NSColor")
 }
 extension NSString {
+    public func size(withAttributes a: [NSAttributedString.Key: Any]?) -> CGSize { NSAttributedString(string: String(describing: self), attributes: a).size() }
     public func draw(at p: CGPoint, withAttributes a: [NSAttributedString.Key: Any]?) {
         NSGraphicsContext.current?.context.text(
-            String(describing: self), x: p.x, y: p.y, size: (a?[.font] as? NSFont)?.size ?? 12, color: (a?[.foregroundColor] as? NSColor ?? .white).color)
+            String(describing: self), x: p.x, y: p.y, font: a?[.font] as? NSFont ?? NSFont(12), color: (a?[.foregroundColor] as? NSColor ?? .black).color)
+    }
+}
+extension NSAttributedString {
+    public func size() -> CGSize {
+        let font = length > 0 ? attribute(.font, at: 0, effectiveRange: nil) as? NSFont ?? NSFont(12) : NSFont(12)
+        let wide = string.withCString(encodedAs: UTF16.self) { hv_image_text(nil, 1, 1, $0, 0, 0, Int32(font.size.rounded()), font.bold, 0) }
+        return CGSize(width: Double(wide), height: font.lineHeight)
+    }
+    public func draw(at p: CGPoint) { (string as NSString).draw(at: p, withAttributes: length > 0 ? attributes(at: 0, effectiveRange: nil) : nil) }
+}
+extension CGRect {
+    public func fill() {
+        guard let now = NSGraphicsContext.current else { return }
+        now.context.fill(now.flipped ? CGRect(x: minX, y: CGFloat(now.context.height) - maxY, width: width, height: height) : self)
+    }
+}
+
+/// A picture made by drawing, or read from a file.
+public final class NSImage {
+    private let image: CGImage
+    public init(size: CGSize, flipped: Bool, drawingHandler: (CGRect) -> Bool) {
+        let context = CGContext(
+            data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: flipped)
+        _ = drawingHandler(CGRect(origin: .zero, size: size))
+        image = context.makeImage()!
+    }
+    public init?(contentsOf url: URL) {
+        guard let data = try? Data(contentsOf: url), let source = CGImageSourceCreateWithData(data, nil),
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else { return nil }
+        self.image = image
+    }
+    public func cgImage(forProposedRect: UnsafeMutablePointer<CGRect>?, context: NSGraphicsContext?, hints: [String: Any]?) -> CGImage? { image }
+    public var tiffRepresentation: Data? { NSBitmapImageRep(cgImage: image).representation(using: .tiff, properties: [:]) }
+}
+
+public struct NSBezierPath {
+    private let path: CGPath
+    public init(roundedRect rect: CGRect, xRadius: CGFloat, yRadius: CGFloat) {
+        path = CGPath(roundedRect: rect, cornerWidth: xRadius, cornerHeight: yRadius, transform: nil)
+    }
+    public init(rect: CGRect) { self.init(roundedRect: rect, xRadius: 0, yRadius: 0) }
+    public func fill() {
+        NSGraphicsContext.current?.context.addPath(path)
+        NSGraphicsContext.current?.context.fillPath()
     }
 }

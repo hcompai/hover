@@ -30,6 +30,7 @@ struct WindowsKey: Equatable {
             kVK_PageUp: (VK_PRIOR, true), kVK_PageDown: (VK_NEXT, true), kVK_LeftArrow: (VK_LEFT, true), kVK_RightArrow: (VK_RIGHT, true),
             kVK_UpArrow: (VK_UP, true), kVK_DownArrow: (VK_DOWN, true), kVK_Shift: (VK_LSHIFT, false), kVK_Option: (VK_LMENU, false),
             kVK_Command: (VK_LCONTROL, false), kVK_Control: (VK_LWIN, true),
+            kVK_ANSI_KeypadPlus: (VK_ADD, false), kVK_ANSI_KeypadMinus: (VK_SUBTRACT, false),
         ]
         let f = [kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10, kVK_F11, kVK_F12]
         for (i, code) in f.enumerated() { m[code] = (VK_F1 + Int32(i), false) }

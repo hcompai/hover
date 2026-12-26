@@ -96,7 +96,13 @@ public enum ActionGate {
 
     /// A program that opens or runs with a double-click, by the name of its file.
     static func runs(_ name: String) -> Bool {
-        name.range(of: #"\.(?:pkg|mpkg|app|command|tool|sh|scpt|jar|workflow|terminal|exe)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        #if os(Windows)
+            let kinds =
+                "exe|msi|msix|msixbundle|appx|appxbundle|appinstaller|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|hta|scr|pif|cpl|msc|reg|inf|jar|lnk|url|chm"
+                + "|iso|img|vhd|vhdx|application|rdp|settingcontent-ms|library-ms|search-ms|py|pyw|sh"
+            if name.range(of: #"\.(?:"# + kinds + #")\b"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
+        #endif
+        return name.range(of: #"\.(?:pkg|mpkg|app|command|tool|sh|scpt|jar|workflow|terminal|exe)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     /// The likely effect of a label, when nobody could judge it. It only words the question.
@@ -163,7 +169,7 @@ public enum ActionGate {
         lines.contains { line in
             guard case .success(let command)? = CommandParser.parse(line) else { return false }
             switch command {
-            case .press: return parse(line).map { ["return", "space", "delete", "d", "#", "3"].contains($0.keys.last ?? "") } ?? false
+            case .press: return parse(line).map { ["return", "space", "delete", "d", "#", "3", "s"].contains($0.keys.last ?? "") } ?? false
             case .type(let text), .typeReplacing(let text), .typeAppending(let text): return text.contains(where: \.isNewline)
             case .click, .drag, .url: return true
             default: return false
@@ -199,6 +205,10 @@ public enum ActionGate {
         case "delete": return writes || focus.kind == .terminal ? .free : unsure
         case "d" where held == ["cmd", "shift"] && mail: return .asks(.send)
         case "d" where held == ["cmd"] && focus.inDialog: return unsure  // "Don't Save"
+        #if os(Windows)
+            case "d" where held == ["cmd"] && !writes: return unsure  // deletes files in the Explorer
+            case "s" where held == ["alt"] && mail: return .asks(.send)
+        #endif
         case "#" where mail && !writes, "3" where held == ["shift"] && mail && !writes: return .asks(.delete)
         default: return .free
         }
@@ -238,6 +248,18 @@ public enum ActionGate {
             return .asks(.call)
         }
         if scheme == "msteams", address.contains("meetup-join") || address.contains("call") { return .asks(.call) }
+        #if os(Windows)
+            // Another computer's share gets the user's Windows password hash just by being opened.
+            if address.hasPrefix("\\\\") || address.hasPrefix("//") { return .asks(.install) }
+            if scheme == "file", !(URL(string: address)?.host ?? "").isEmpty { return .asks(.install) }
+            // Any program can add a scheme that runs something: those known to open a page or a draft are free.
+            let opens: Set = [
+                "", "http", "https", "localhost", "file", "mailto", "spotify", "slack", "discord", "notion", "obsidian", "figma", "linear", "msteams",
+                "ms-settings",
+                "ms-windows-store", "microsoft-edge", "bingmaps", "ms-photos", "outlookcal", "onenote", "vscode", "zoommtg", "zoomus", "about",
+            ]
+            if !opens.contains(scheme) { return .asks(.install) }
+        #endif
         if ["shortcuts", "javascript", "applescript", "itms-services", "x-apple.shortcuts"].contains(scheme) { return .asks(.install) }
         if scheme == "file" { return runs(address) ? .asks(.install) : .free }
         guard ["", "http", "https"].contains(scheme) || scheme == "localhost", let url = URL(string: address) else { return .free }
@@ -316,7 +338,7 @@ public enum ActionGate {
         }
         switch deed {
         case .click(let label): return (french ? "Clic sur \(name(label))" : "Click on \(name(label))") + place
-        case .press(let keys): return (french ? "Touche \(keys)" : "Press \(keys)") + place
+        case .press(let keys): return (french ? "Touche \(localWords(keys))" : "Press \(localWords(keys))") + place
         case .type(let text): return (french ? "Écrire \(name(text)) puis Entrée" : "Type \(name(text)), then return") + place
         case .drop: return french ? "Glisser vers la corbeille" : "Drag to the Trash"
         case .open(let address): return (french ? "Ouvrir " : "Open ") + name(address)
@@ -362,6 +384,11 @@ extension ActionGate.Focus {
     static func field(role: String, subrole: String, names: [String], window: String, app: String?, page: Bool, browser: Bool) -> Kind {
         let name = ActionGate.fold(names.joined(separator: " | "))
         if let app, terminals.contains(where: app.hasPrefix) { return .terminal }
+        #if os(Windows)
+            // The Start menu's search and the Explorer's address bar run what is typed in them.
+            if let app, app.hasPrefix("win.searchhost") || app.hasPrefix("win.startmenuexperiencehost") || app.hasPrefix("win.searchapp") { return .line }
+            if app == "com.apple.finder", !has(name, #"\b(?:search|recherche[rz]?)\b"#) { return .line }
+        #endif
         if role == "AXSearchField" || subrole == "AXSearchField" || browser && !page { return .search }
         if has(name, searches), !has(name, messages) { return .search }
         let assistant = has(ActionGate.fold(window) + " | " + name, assistants)

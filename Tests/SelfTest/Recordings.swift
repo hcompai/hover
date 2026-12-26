@@ -26,12 +26,20 @@ func recordingChecks() async {
         names(log) == ["log.jsonl", "step-1.jpg", "picture-2.jpg", "request-1.json", "request-2.json"], "each picture is written once: \(names(log))")
     let text = (try? String(contentsOf: last, encoding: .utf8)) ?? ""
     check(!text.contains("secret") && !text.contains("base64"), "no key and no picture in the request")
+    func same(_ a: [String: Any], _ b: [String: Any]) -> Bool {
+        let (a, b) = (
+            try? JSONSerialization.data(withJSONObject: a, options: .sortedKeys), try? JSONSerialization.data(withJSONObject: b, options: .sortedKeys)
+        )
+        return a != nil && a == b
+    }
     let recorded = try? RecordedRequest(last)
     check(
-        recorded.map { NSDictionary(dictionary: $0.body).isEqual(to: body) } == true && recorded?.asked == "open the page",
+        recorded.map { same($0.body, body) } == true && recorded?.asked == "open the page",
         "the request is read back as it was sent")
     let current = recorded?.current(prompt: "new prompt").body["messages"] as? [[String: Any]]
-    check(current?.first?["content"] as? String == "new prompt, this Mac", "today's prompt replaces the recorded one and keeps what is about this Mac")
+    check(
+        current?.first?["content"] as? String == localWords("new prompt, this Mac"), "today's prompt replaces the recorded one and keeps what is about this Mac"
+    )
 
     TaskLog.eraseOldRecordings(in: root, now: Date().addingTimeInterval(2 * 86_400))
     check(!names(log).isEmpty, "a recording is kept for 3 days")

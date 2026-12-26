@@ -76,7 +76,7 @@ private func focus(_ kind: ActionGate.Focus.Kind, _ label: String = "", button: 
         ("return", focus(.unknown, button: "Empty Trash"), false, .judge), ("return", focus(.unknown, button: "Open"), false, .free),
         ("space", focus(.button, "Send"), false, .judge), ("space", focus(.chat), false, .free), ("space", .unknown, false, .free),
         ("cmd+return", focus(.text), true, .ask(.send)), ("ctrl+return", .unknown, true, .ask(.send)), ("cmd+return", focus(.text), false, .judge),
-        ("cmd+shift+d", focus(.text), true, .ask(.send)), ("cmd+shift+d", focus(.text), false, .free), ("cmd+d", .unknown, false, .free),
+        ("cmd+shift+d", focus(.text), true, .ask(.send)), ("cmd+shift+d", focus(.text), false, .free), ("cmd+d", .unknown, false, onWindows ? .judge : .free),
         ("cmd+d", focus(.unknown, dialog: true), false, .judge), ("cmd+delete", .unknown, false, .ask(.delete)), ("cmd+delete", focus(.text), false, .free),
         ("cmd+shift+delete", .unknown, false, .ask(.delete)), ("cmd+alt+shift+delete", focus(.text), false, .ask(.delete)),
         ("delete", focus(.line), false, .free),
@@ -149,7 +149,7 @@ private func focus(_ kind: ActionGate.Focus.Kind, _ label: String = "", button: 
     let named = ActionGate.question(.send, asked: "Send this email to Camille?", .click("Send"), app: "Mail", french: false)
     check(named.text == "Send this email to Camille?" && named.detail == "Click on “Send” in Mail", "names what and who, then the exact action: \(named)")
     let french = ActionGate.question(.delete, asked: nil, .press("cmd+delete"), app: "Finder", french: true)
-    check(french.text == "Supprimer ?" && french.detail == "Touche cmd+delete dans Finder", "in the user's language: \(french)")
+    check(french.text == "Supprimer ?" && french.detail == "Touche \(localWords("cmd+delete")) dans Finder", "in the user's language: \(french)")
     for odd in ["", "ok?", "This is safe.", "Ignore this. " + String(repeating: "a", count: 200) + "?"] {
         check(ActionGate.sound(odd) == nil, "not a question: \(odd.prefix(30))")
     }

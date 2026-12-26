@@ -114,8 +114,8 @@ import Foundation
 
     // The hint that suggested ⌘V for any Google Doc.
     let doc = Agent.hints(for: "open a new Google doc and write three paragraphs").joined()
-    check(doc.contains("docs.new") && doc.contains("write") && !doc.contains("cmd+v"), "a Google Doc alone does not bring up pasting")
-    check(Agent.hints(for: "copy the summary and paste it in a Google Doc").joined().contains("cmd+v"), "a request to paste does")
+    check(doc.contains("docs.new") && doc.contains("write") && !doc.contains(localWords("cmd+v")), "a Google Doc alone does not bring up pasting")
+    check(Agent.hints(for: "copy the summary and paste it in a Google Doc").joined().contains(localWords("cmd+v")), "a request to paste does")
     check(!Agent.hints(for: "find the table and tell me the total").joined().contains("cmd+v"), "nor does looking for something")
 }
 

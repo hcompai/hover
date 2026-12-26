@@ -15,6 +15,8 @@ bool hv_sandbox_running(hv_sandbox *box);
 void hv_sandbox_kill(hv_sandbox *box);
 /// After `hv_sandbox_kill`, once no thread reads or writes.
 void hv_sandbox_free(hv_sandbox *box);
+/// Removes the container's profile, when Hover is uninstalled.
+void hv_sandbox_forget(void);
 
 /// The user's own encryption (DPAPI): what is sealed opens again only for this Windows user, on this PC. False when Windows refuses;
 /// the result is freed with hv_free.

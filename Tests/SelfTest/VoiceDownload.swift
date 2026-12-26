@@ -36,7 +36,7 @@ func voiceDownloadChecks() async {
 
     check(
         ParakeetDownload.source.scheme == "https" && ParakeetDownload.files.allSatisfy { $0.sha256.count == 64 && $0.size > 0 }
-            && (Parakeet.parts.map { $0 + ".mlmodelc" } + [Parakeet.vocabulary]).allSatisfy { part in
+            && (Parakeet.parts.map { $0 + (onWindows ? ".onnx" : ".mlmodelc") } + [Parakeet.vocabulary]).allSatisfy { part in
                 ParakeetDownload.files.contains { $0.path == part || $0.path.hasPrefix(part + "/") }
             }, "every part of the model is downloaded over HTTPS with a checksum")
 }

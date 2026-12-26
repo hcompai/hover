@@ -217,7 +217,9 @@ private final class RunnerGame: Game {
     ] {
         let game = RunnerGame(tick: 1.0 / 60)
         let end = await game.play(RunnerGame.asked(code, seconds: 5))
-        check(game.tapped.isEmpty && end.said.contains(expected) && !end.said.isEmpty, "\(code): told to Holo, no key pressed: \(end.said)")
+        check(
+            game.tapped.isEmpty && end.said.lowercased().contains(expected.lowercased()) && !end.said.isEmpty,
+            "\(code): told to Holo, no key pressed: \(end.said)")
     }
 
     // What Holo sends

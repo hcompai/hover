@@ -91,7 +91,7 @@ import Foundation
         ("write", ["text": "weather Paris", "x": 500, "y": 80, "submit": true], ["click 500,80", "type weather Paris", "press return"]),
         ("write", ["text": "line1\nC:\\tmp"], ["type line1\\nC:\\\\tmp"]),
         ("hotkey", ["keys": "Command+Shift+T"], ["press cmd+shift+t"]),
-        ("hotkey", ["keys": ["ctrl", "c"]], ["press ctrl+c"]),
+        ("hotkey", ["keys": ["ctrl", "c"]], [onWindows ? "press cmd+c" : "press ctrl+c"]),
         ("hotkey", ["keys": "Enter"], ["press return"]),
         ("hotkey", ["keys": "cmd space"], ["press cmd+space"]),
         ("scroll", ["x": 500, "y": 600, "direction": "down", "amount": 50], ["move 500,600", "scroll 800"]),

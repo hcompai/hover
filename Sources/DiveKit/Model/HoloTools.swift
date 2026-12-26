@@ -67,8 +67,15 @@ public enum HoloTools {
         if !SpokenLanguage.readable(request) { skip.subtract(["zoom", "copy_part", "copy_region", "copy_table", "scroll_to_end"]) }
         if !spreadsheet { skip.formUnion(Spreadsheet.tools) }
         if !finder { skip.formUnion(FinderFiles.tools) }
+        #if os(Windows)
+            let schemas = here
+        #endif
         return schemas.filter { !skip.contains((($0["function"] as? [String: Any])?["name"] as? String) ?? "") }
     }
+
+    #if os(Windows)
+        private static let here = schemas.map { WindowsWords.here(tool: $0) as? [String: Any] ?? $0 }
+    #endif
 
     public static let schemas: [[String: Any]] = [
         tool(
@@ -377,6 +384,11 @@ public enum HoloTools {
     ]
 
     static func destructive(_ combo: String) -> String? {
+        #if os(Windows)
+            if let found = WindowsKeys.destructive(combo) { return found.label }
+            // Ctrl+H and Ctrl+M hide nothing there.
+            if ["cmd+h", "cmd+m", "cmd+alt+h"].contains(combo) { return nil }
+        #endif
         let keys = Set(combo.split(separator: "+").map(String.init))
         return shortcuts.first { $0.keys == keys }?.label
     }
@@ -389,7 +401,11 @@ public enum HoloTools {
 
     /// The request asks for what the shortcut with this label does.
     static func asked(_ label: String, _ reading: RequestReading) -> Bool {
-        shortcuts.first { $0.label == label }?.asked.map(reading.has) ?? false
+        #if os(Windows)
+            // The same label whichever way it is asked for.
+            if label == "Minimize the window" { return reading.has(.close) }
+        #endif
+        return shortcuts.first { $0.label == label }?.asked.map(reading.has) ?? false
     }
 
     /// Words of controls whose click cannot be taken back.
@@ -432,6 +448,12 @@ public enum HoloTools {
         } else {
             return nil
         }
+        #if os(Windows)
+            parts = parts.map { $0.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }
+            guard !parts.isEmpty else { return nil }
+            // With ⌘ in it, it is spelled as Hover's own code does already.
+            if !parts.contains(where: ["cmd", "command", "⌘"].contains) { return WindowsKeys.shared(parts) }
+        #endif
         let alias = [
             "command": "cmd", "⌘": "cmd", "meta": "cmd", "super": "cmd", "control": "ctrl", "⌃": "ctrl", "option": "alt", "opt": "alt", "⌥": "alt",
             "⇧": "shift", "enter": "return", "esc": "escape", "backspace": "delete", "arrowup": "up",

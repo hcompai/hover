@@ -18,10 +18,10 @@ public enum Browser {
         #if os(Windows)
             return AppLauncher.displayName(url)
         #else
-        let bundle = Bundle(url: url)
-        return (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
-            ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
-            ?? url.deletingPathExtension().lastPathComponent
+            let bundle = Bundle(url: url)
+            return (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+                ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
+                ?? url.deletingPathExtension().lastPathComponent
         #endif
     }
 

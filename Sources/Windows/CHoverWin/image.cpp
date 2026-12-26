@@ -232,20 +232,23 @@ struct Aware {
 
 }  // namespace
 
-void hv_image_text(uint8_t *pixels, int32_t w, int32_t h, const wchar_t *text, int32_t x, int32_t y, int32_t size, uint32_t rgb) {
+int32_t hv_image_text(uint8_t *pixels, int32_t w, int32_t h, const wchar_t *text, int32_t x, int32_t y, int32_t size, bool bold, uint32_t rgb) {
   Canvas c(w, h);
-  if (!c) return;
-  memcpy(c.pixels, pixels, (size_t)w * h * 4);
-  HFONT font = CreateFontW(-size, 0, 0, 0, FW_BOLD, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
+  if (!c) return 0;
+  if (pixels) memcpy(c.pixels, pixels, (size_t)w * h * 4);
+  HFONT font = CreateFontW(-size, 0, 0, 0, bold ? FW_BOLD : FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, 0, L"Segoe UI");
   HGDIOBJ old = SelectObject(c.dc, font);
   SetBkMode(c.dc, TRANSPARENT);
   SetTextColor(c.dc, RGB(rgb >> 16 & 255, rgb >> 8 & 255, rgb & 255));
+  SIZE room{};
+  GetTextExtentPoint32W(c.dc, text, (int)wcslen(text), &room);
   TextOutW(c.dc, x, y, text, (int)wcslen(text));
   GdiFlush();
   SelectObject(c.dc, old);
   DeleteObject(font);
   opaque(c.pixels, (size_t)w * h);
-  memcpy(pixels, c.pixels, (size_t)w * h * 4);
+  if (pixels) memcpy(pixels, c.pixels, (size_t)w * h * 4);
+  return room.cx;
 }
 
 bool hv_capture_desktop(HVRect part, int32_t width, int32_t height, bool pointer, const HVRect *masked, int32_t count, uint8_t *pixels) {

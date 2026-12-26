@@ -56,6 +56,7 @@ import Foundation
     private static func inFrench(_ left: LeftAlone) -> Bool { SpokenLanguage.of(left.words).map { $0 == "fr" } ?? french }
 
     nonisolated static func inFrench(_ english: String) -> String {
+        let english = localWords(english)
         if let exact = sentences[english] { return exact }
         if let notes = english.range(of: Notebook.partial) {
             return inFrench(String(english[..<notes.lowerBound])) + " Voici ce que j’avais trouvé :\n" + english[notes.upperBound...]
@@ -70,7 +71,8 @@ import Foundation
         return english
     }
 
-    private nonisolated static let sentences: [String: String] = [
+    private nonisolated static let sentences = Dictionary(written.map { (localWords($0.key), localWords($0.value)) }, uniquingKeysWith: { a, _ in a })
+    private nonisolated static let written: [String: String] = [
         "Watching": "Je surveille", Watch.hidden: "Laissez un coin de la fenêtre visible, pour que je puisse la surveiller",
         "Reacting": "Je réagis à ce qui bouge",
         "Working": "Je m’en occupe", "Waiting for you": "J’ai besoin de vous", "Hearing you…": "Je vous écoute…", "talk to steer": "parlez pour me guider",

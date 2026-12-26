@@ -14,6 +14,21 @@ func check(_ ok: Bool, _ what: String, file: String = #file, line: Int = #line) 
     if !ok { failures += 1; print("✗ \(what)  (\((file as NSString).lastPathComponent):\(line))") }
 }
 
+#if os(Windows)
+    let onWindows = true
+#else
+    let onWindows = false
+#endif
+
+/// The apps that these sentences name, or ones that every PC has.
+func withAppsHere(_ text: String) -> String {
+    #if os(Windows)
+        return text.replacingOccurrences(of: "Safari", with: "Notepad").replacingOccurrences(of: "Notes", with: "Paint")
+    #else
+        return text
+    #endif
+}
+
 /// Commands and events are dropped, even without a stand-in of the test's own.
 @MainActor func noInputChecks() async {
     var dropped: [String] = []

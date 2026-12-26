@@ -4,7 +4,7 @@ import CoreGraphics
 
 public struct InputError: Error, CustomStringConvertible, Sendable {
     public let message: String
-    public init(_ message: String) { self.message = message }
+    public init(_ message: String) { self.message = localWords(message) }
     public var description: String { message }
 }
 
@@ -285,7 +285,10 @@ public struct InputError: Error, CustomStringConvertible, Sendable {
 
     /// The key press that means `keys` on the layout in use now.
     private func resolve(_ keys: [String]) throws -> KeyPress {
-        try KeyPress.resolve(
+        #if os(Windows)
+            let keys = WindowsKeys.here(keys, explorer: NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder")
+        #endif
+        return try KeyPress.resolve(
             keys, held: heldFlags, layouts: .now(keyboardType: source?.keyboardType ?? UInt32(LMGetKbdType())), browser: Browser.frontmostIsBrowser)
     }
 

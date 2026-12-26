@@ -137,6 +137,34 @@ public final class NLLanguageRecognizer {
             "ja tai on ovat oli olla ei kyllä se tämä nämä minä sinä te me hän mikä mitä kuka miten milloin missä miksi voi voinko haluan että kun jos niin mutta myös avaa lähetä kirjoita etsi tilaus viesti minun sinun tehdä",
     ].mapValues { Set($0.split(separator: " ").map(String.init)) }
 
+    /// What people say to a computer: the short requests that hold none of the words above.
+    private static let requests: [NLLanguage: Set<String>] = [
+        .english:
+            "turn set play stop next previous page tab window click press copy paste close dark mode volume up down scroll light save delete new file settings total",
+        .french:
+            "allume éteins mets mettre joue lance arrête suivant suivante précédent onglet fenêtre clique appuie copie colle ferme mode sombre volume monte descends baisse défile enregistre supprime nouveau nouvelle fichier réglages paragraphe active désactive coche téléphone",
+        .german:
+            "schalte schalt mach mache spiele starte stopp nächste nächster vorherige seite fenster klicke drücke kopiere kopier füge schließe schließ dunkelmodus dunklen lautstärke lauter leiser scrolle speichere lösche neue neuen datei einstellungen absatz meine meinen meiner diesen dieser diese aktiviere geh gehe",
+        .spanish:
+            "activa desactiva pon ponme reproduce para siguiente anterior página pestaña ventana clic pulsa copia pega cierra modo oscuro volumen sube baja guarda borra elimina nuevo nueva archivo ajustes párrafo compra",
+        .italian:
+            "attiva disattiva metti riproduci ferma prossima prossimo successiva precedente pagina scheda finestra clicca premi copia incolla chiudi modalità scura scuro volume alza abbassa scorri salva elimina nuovo nuova file impostazioni paragrafo effettuo totale procedi grazie pure l'ordine",
+        .portuguese:
+            "ative ativa desative coloque coloca toque reproduz pare próxima próximo anterior página aba separador janela clique carregue copie copia cole feche fecha modo escuro volume aumente aumenta diminua desça role salve guarde apague novo nova arquivo ficheiro configurações definições parágrafo faço",
+        .dutch:
+            "zet speel start stop volgende vorige pagina tabblad venster klik druk kopieer plak sluit donkere modus volume harder zachter scrol bewaar verwijder nieuw nieuwe bestand instellingen alinea",
+        .polish:
+            "włącz wyłącz ustaw odtwórz zatrzymaj następna następny poprzednia strona karta okno kliknij naciśnij skopiuj wklej zamknij tryb ciemny głośność przewiń zapisz usuń nowy plik ustawienia akapit",
+        .swedish:
+            "slå sätt spela starta stoppa nästa föregående sida flik fönster klicka tryck kopiera klistra stäng mörkt läge volymen höj sänk rulla spara ny fil inställningar stycket",
+        .norwegian:
+            "slå sett spill start stopp neste forrige side fane vindu klikk trykk kopier lim lukk mørk modus volumet opp ned rull lagre ny fil innstillinger avsnittet",
+        .danish:
+            "slå sæt afspil start stop næste forrige side fane vindue klik tryk kopier indsæt luk mørk tilstand lydstyrken op ned rul gem ny fil indstillinger afsnittet",
+        .finnish:
+            "ota käyttöön pois laita aseta soita käynnistä pysäytä seuraava edellinen sivu välilehti ikkuna napsauta paina kopioi liitä sulje tumma tila äänenvoimakkuus nosta laske vieritä tallenna poista uusi tiedosto asetukset",
+    ].mapValues { Set($0.split(separator: " ").map(String.init)) }
+
     /// Letters that few others have.
     private static let letters: [(NLLanguage, String, Double)] = [
         (.french, "çêèùûœëï", 1), (.french, "éàâîô", 0.4), (.german, "ß", 2), (.german, "üöä", 0.5), (.spanish, "ñ¿¡", 2), (.spanish, "áíóú", 0.4),
@@ -166,7 +194,7 @@ public final class NLLanguageRecognizer {
         for (language, known) in words {
             var n = 0.0
             for w in all {
-                if known.contains(w) {
+                if known.contains(w) || requests[language]?.contains(w) == true {
                     n += 1
                 } else if language == .french, let cut = w.firstIndex(of: "'"), w.distance(from: w.startIndex, to: cut) <= 2 {
                     n += 1
@@ -185,6 +213,20 @@ public final class NLLanguageRecognizer {
         for (language, ends) in endings {
             out[language, default: 0] += 0.25 * Double(all.filter { w in w.count > 4 && ends.contains(where: w.hasSuffix) }.count)
         }
+        // What Windows itself thinks, when there is more than a name to go by.
+        if all.count > 1 {
+            let guesses = windows(text)
+            for language in guesses { out[language, default: 0] += 1.2 / Double(guesses.count) }
+        }
         return out.filter { $0.value > 0 }
+    }
+
+    private static func windows(_ text: String) -> [NLLanguage] {
+        guard let raw = hv_languages(Array(text.utf16) + [0]) else { return [] }
+        defer { hv_free(raw) }
+        return String(decodingCString: raw, as: UTF16.self).split(separator: "\n").map { tag in
+            let code = tag.prefix { $0 != "-" }.lowercased()
+            return NLLanguage(["no", "nn"].contains(code) ? "nb" : code)
+        }.filter { words.keys.contains($0) }
     }
 }

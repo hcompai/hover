@@ -8,13 +8,13 @@ import Foundation
 // MARK: local intents
 @MainActor func localIntentsChecks() async {
 
-    check(LocalIntent.match("Open Safari.")?.line == "open Safari", "open Safari")
+    check(LocalIntent.match(withAppsHere("Open Safari."))?.line == withAppsHere("open Safari"), "open Safari")
     check(LocalIntent.match("open the Calculator app")?.line == "open Calculator", "open the Calculator app")
-    check(LocalIntent.match("launch the Notes app")?.line == "open Notes", "launch the Notes app")
-    check(LocalIntent.match("open Safari and search for the weather") == nil, "compound request goes to the model")
+    check(LocalIntent.match(withAppsHere("launch the Notes app"))?.line == withAppsHere("open Notes"), "launch the Notes app")
+    check(LocalIntent.match(withAppsHere("open Safari and search for the weather")) == nil, "compound request goes to the model")
     check(LocalIntent.match("open Paul's document") == nil, "not an app")
     check(LocalIntent.match("open Saf") == nil, "prefix is not enough")
-    check(LocalIntent.match("Open Safari.")?.reply == "Safari is open.", "reply")
+    check(LocalIntent.match(withAppsHere("Open Safari."))?.reply == withAppsHere("Safari is open."), "reply")
     // Across the end of the year.
     let gregorian = Calendar(identifier: .gregorian)
     let tuesday = DateComponents(calendar: gregorian, year: 2026, month: 12, day: 29, hour: 12).date!
@@ -126,120 +126,124 @@ func keys(_ text: String, last: InstantCommand.Match? = nil) -> [String]? { Inst
     check(InstantCommand.parse("hello everyone", lenient: true) == nil, "game on: sentences still go to the model")
 }
 
-// MARK: shortcuts on the user's keyboard layout (the installed layouts are only read, no key is sent)
-@MainActor func keyboardLayoutChecks() async {
+#if !os(Windows)  // KeysOfAPC.swift
+    // MARK: shortcuts on the user's keyboard layout (the installed layouts are only read, no key is sent)
+    @MainActor func keyboardLayoutChecks() async {
 
-    let type = UInt32(LMGetKbdType())
-    func installed(_ name: String) -> KeyLayout? {
-        let filter = [kTISPropertyInputSourceID as String: "com.apple.keylayout." + name] as CFDictionary
-        let found = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]
-        return found?.first.flatMap { KeyLayout(source: $0, keyboardType: type) }
-    }
-    let us = installed("US")
-    func layouts(_ name: String) -> KeyLayouts { KeyLayouts(current: installed(name), ascii: us) }
-    func press(_ line: String, _ l: KeyLayouts, browser: Bool = false) -> KeyPress? {
-        try? KeyPress.resolve(line.split(separator: "+").map(String.init), layouts: l, browser: browser)
-    }
-    func sent(_ line: String, _ l: KeyLayouts) -> String? { press(line, l)?.delivered(l) }
-    let cmd = CGEventFlags.maskCommand, shift = CGEventFlags.maskShift
+        let type = UInt32(LMGetKbdType())
+        func installed(_ name: String) -> KeyLayout? {
+            let filter = [kTISPropertyInputSourceID as String: "com.apple.keylayout." + name] as CFDictionary
+            let found = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]
+            return found?.first.flatMap { KeyLayout(source: $0, keyboardType: type) }
+        }
+        let us = installed("US")
+        func layouts(_ name: String) -> KeyLayouts { KeyLayouts(current: installed(name), ascii: us) }
+        func press(_ line: String, _ l: KeyLayouts, browser: Bool = false) -> KeyPress? {
+            try? KeyPress.resolve(line.split(separator: "+").map(String.init), layouts: l, browser: browser)
+        }
+        func sent(_ line: String, _ l: KeyLayouts) -> String? { press(line, l)?.delivered(l) }
+        let cmd = CGEventFlags.maskCommand, shift = CGEventFlags.maskShift
 
-    let american = layouts("US"), french = layouts("French"), german = layouts("German"), dvorak = layouts("Dvorak")
-    let dvorakCommand = layouts("DVORAK-QWERTYCMD"), russian = layouts("Russian"), arabic = layouts("Arabic")
-    check([american, french, german, dvorak, dvorakCommand, russian, arabic].allSatisfy { $0.current != nil }, "the layouts are installed")
+        let american = layouts("US"), french = layouts("French"), german = layouts("German"), dvorak = layouts("Dvorak")
+        let dvorakCommand = layouts("DVORAK-QWERTYCMD"), russian = layouts("Russian"), arabic = layouts("Arabic")
+        check([american, french, german, dvorak, dvorakCommand, russian, arabic].allSatisfy { $0.current != nil }, "the layouts are installed")
 
-    // A US keyboard sends what it always did.
-    check(
-        KeyMap.codes.keys.filter { $0.count == 1 }.allSatisfy { k in
-            press(k, american) == KeyPress(code: KeyMap.code(k)!, flags: []) && press("cmd+" + k, american) == KeyPress(code: KeyMap.code(k)!, flags: cmd)
-        }, "US: every key at its own position, with nothing added")
-    check(press("cmd+shift+t", american) == KeyPress(code: 17, flags: [cmd, shift]), "US: cmd+shift+t")
-    let arrow = CGEventFlags([.maskSecondaryFn, .maskNumericPad])
-    check(press("ctrl+right", american).map { KeyMap.deviceFlags($0.code) } == arrow, "ctrl+right carries fn, as Mission Control expects")
-    check(press("ctrl+right", american)?.flags == .maskControl, "fn is not held as a modifier")
-    check(KeyMap.deviceFlags(KeyMap.code("f5")!) == .maskSecondaryFn && KeyMap.deviceFlags(KeyMap.code("a")!).isEmpty, "F-keys carry fn, letters nothing")
+        // A US keyboard sends what it always did.
+        check(
+            KeyMap.codes.keys.filter { $0.count == 1 }.allSatisfy { k in
+                press(k, american) == KeyPress(code: KeyMap.code(k)!, flags: []) && press("cmd+" + k, american) == KeyPress(code: KeyMap.code(k)!, flags: cmd)
+            }, "US: every key at its own position, with nothing added")
+        check(press("cmd+shift+t", american) == KeyPress(code: 17, flags: [cmd, shift]), "US: cmd+shift+t")
+        let arrow = CGEventFlags([.maskSecondaryFn, .maskNumericPad])
+        check(press("ctrl+right", american).map { KeyMap.deviceFlags($0.code) } == arrow, "ctrl+right carries fn, as Mission Control expects")
+        check(press("ctrl+right", american)?.flags == .maskControl, "fn is not held as a modifier")
+        check(KeyMap.deviceFlags(KeyMap.code("f5")!) == .maskSecondaryFn && KeyMap.deviceFlags(KeyMap.code("a")!).isEmpty, "F-keys carry fn, letters nothing")
 
-    // French: the shortcuts that went wrong on 22 December (select all quit Notes, zoom in zoomed out).
-    check(press("cmd+a", french) == KeyPress(code: 12, flags: cmd), "French: cmd+a is on the US q key")
-    check(press("cmd+q", french) == KeyPress(code: 0, flags: cmd), "French: cmd+q is on the US a key")
-    check(press("cmd+z", french) == KeyPress(code: 13, flags: cmd) && press("cmd+w", french) == KeyPress(code: 6, flags: cmd), "French: undo and close")
-    check(press("cmd+=", french) == KeyPress(code: 44, flags: cmd) && press("cmd+-", french) == KeyPress(code: 24, flags: cmd), "French: zoom in and out")
-    check(press("a", french)?.code == 12 && press("a", french)?.text == nil, "French: a letter alone")
-    check(press("1", french) == KeyPress(code: 18, flags: shift), "French: typing 1 needs Shift")
-    check(press("cmd+1", french) == KeyPress(code: 18, flags: cmd), "French: cmd+1 does not")
-    check(press("cmd+3", french) == KeyPress(code: 20, flags: cmd), "French: cmd+3 is not the screenshot shortcut")
-    check(press("cmd+shift+3", french) == KeyPress(code: 20, flags: [cmd, shift]), "French: a screenshot when asked")
-    check(press("/", french) == KeyPress(code: 47, flags: shift), "French: / needs Shift")
-    check(press("cmd+[", french)?.flags == [cmd, shift, .maskAlternate], "French: [ needs Shift and Option")
-    check(press("cmd+[", french, browser: true) == KeyPress(code: 123, flags: cmd), "French: back in a browser is cmd+left")
-    check(press("cmd+[", american, browser: true) == KeyPress(code: 33, flags: cmd), "US: back stays cmd+[")
-    for line in ["cmd+return", "cmd+delete", "shift+tab", "cmd+left", "escape", "f5"] {
-        check(press(line, french) == press(line, american), "\(line) does not depend on the layout")
-    }
+        // French: the shortcuts that went wrong on 22 December (select all quit Notes, zoom in zoomed out).
+        check(press("cmd+a", french) == KeyPress(code: 12, flags: cmd), "French: cmd+a is on the US q key")
+        check(press("cmd+q", french) == KeyPress(code: 0, flags: cmd), "French: cmd+q is on the US a key")
+        check(press("cmd+z", french) == KeyPress(code: 13, flags: cmd) && press("cmd+w", french) == KeyPress(code: 6, flags: cmd), "French: undo and close")
+        check(press("cmd+=", french) == KeyPress(code: 44, flags: cmd) && press("cmd+-", french) == KeyPress(code: 24, flags: cmd), "French: zoom in and out")
+        check(press("a", french)?.code == 12 && press("a", french)?.text == nil, "French: a letter alone")
+        check(press("1", french) == KeyPress(code: 18, flags: shift), "French: typing 1 needs Shift")
+        check(press("cmd+1", french) == KeyPress(code: 18, flags: cmd), "French: cmd+1 does not")
+        check(press("cmd+3", french) == KeyPress(code: 20, flags: cmd), "French: cmd+3 is not the screenshot shortcut")
+        check(press("cmd+shift+3", french) == KeyPress(code: 20, flags: [cmd, shift]), "French: a screenshot when asked")
+        check(press("/", french) == KeyPress(code: 47, flags: shift), "French: / needs Shift")
+        check(press("cmd+[", french)?.flags == [cmd, shift, .maskAlternate], "French: [ needs Shift and Option")
+        check(press("cmd+[", french, browser: true) == KeyPress(code: 123, flags: cmd), "French: back in a browser is cmd+left")
+        check(press("cmd+[", american, browser: true) == KeyPress(code: 33, flags: cmd), "US: back stays cmd+[")
+        for line in ["cmd+return", "cmd+delete", "shift+tab", "cmd+left", "escape", "f5"] {
+            check(press(line, french) == press(line, american), "\(line) does not depend on the layout")
+        }
 
-    // German, Dvorak, and Dvorak with QWERTY shortcuts.
-    check(press("cmd+z", german)?.code == 16 && press("cmd+y", german)?.code == 6, "German: z and y are swapped")
-    check(press("cmd+=", german) == KeyPress(code: 30, flags: cmd), "German: zoom in is the + key")
-    check(press("cmd+a", dvorak)?.code == 0 && press("cmd+c", dvorak)?.code == 34 && press("cmd+v", dvorak)?.code == 47, "Dvorak shortcuts")
-    check(press("cmd+c", dvorakCommand)?.code == 8 && press("c", dvorakCommand)?.code == 34, "Dvorak - QWERTY ⌘: only shortcuts are QWERTY")
+        // German, Dvorak, and Dvorak with QWERTY shortcuts.
+        check(press("cmd+z", german)?.code == 16 && press("cmd+y", german)?.code == 6, "German: z and y are swapped")
+        check(press("cmd+=", german) == KeyPress(code: 30, flags: cmd), "German: zoom in is the + key")
+        check(press("cmd+a", dvorak)?.code == 0 && press("cmd+c", dvorak)?.code == 34 && press("cmd+v", dvorak)?.code == 47, "Dvorak shortcuts")
+        check(press("cmd+c", dvorakCommand)?.code == 8 && press("c", dvorakCommand)?.code == 34, "Dvorak - QWERTY ⌘: only shortcuts are QWERTY")
 
-    // No Latin letters: shortcuts still work, and a letter alone is typed as asked.
-    check(press("cmd+a", russian) == KeyPress(code: 0, flags: cmd) && press("cmd+q", arabic) == KeyPress(code: 12, flags: cmd), "Russian and Arabic shortcuts")
-    check(press("a", russian) == KeyPress(code: 0, flags: [], text: "a"), "Russian: a Latin letter is put on the event")
-    check(press("ctrl+c", russian) == KeyPress(code: 8, flags: .maskControl), "Russian: ctrl+c")
+        // No Latin letters: shortcuts still work, and a letter alone is typed as asked.
+        check(
+            press("cmd+a", russian) == KeyPress(code: 0, flags: cmd) && press("cmd+q", arabic) == KeyPress(code: 12, flags: cmd), "Russian and Arabic shortcuts"
+        )
+        check(press("a", russian) == KeyPress(code: 0, flags: [], text: "a"), "Russian: a Latin letter is put on the event")
+        check(press("ctrl+c", russian) == KeyPress(code: 8, flags: .maskControl), "Russian: ctrl+c")
 
-    // Hover's own shortcuts are registered by position: a layout must not turn another one into "stop".
-    check(press("cmd+/", french) == nil && press("cmd+/", american) != nil, "French: cmd+/ would stop Hover")
-    check(press("ctrl+d", dvorak) == nil && press("ctrl+d", american) != nil, "Dvorak: ctrl+d is Hover's ctrl+h")
-    check(press("ctrl+cmd+d", dvorak) == nil && press("ctrl+cmd+d", american) != nil, "Dvorak: ctrl+cmd+d is Hover's ctrl+cmd+h")
+        // Hover's own shortcuts are registered by position: a layout must not turn another one into "stop".
+        check(press("cmd+/", french) == nil && press("cmd+/", american) != nil, "French: cmd+/ would stop Hover")
+        check(press("ctrl+d", dvorak) == nil && press("ctrl+d", american) != nil, "Dvorak: ctrl+d is Hover's ctrl+h")
+        check(press("ctrl+cmd+d", dvorak) == nil && press("ctrl+cmd+d", american) != nil, "Dvorak: ctrl+cmd+d is Hover's ctrl+cmd+h")
 
-    // Stopping is on the "." key of the layout. While a task runs, the US position works too.
-    for (name, l, code) in [("US", american, 47), ("French", french, 43), ("German", german, 47), ("Dvorak", dvorak, 14), ("Russian", russian, 47)] {
-        let key = CGKeyCode(code)
-        check(StopShortcut.codes(on: l, running: false) == [key], "\(name): ⌘⇧. is one key")
-        check(StopShortcut.codes(on: l, running: true) == (code == 47 ? [47] : [key, 47]), "\(name): and the former one during a task")
-        check(l.current?.stroke(".", command: true)?.code == key, "\(name): the one that types it")
-        check(press("cmd+shift+.", l) == nil, "\(name): Holo cannot stop Hover")
-    }
-    check(press("cmd+.", french) == nil && press("cmd+.", american) == KeyPress(code: 47, flags: cmd), "French: cmd+. is the same press")
-    check(StopShortcut.codes(on: KeyLayouts(current: nil, ascii: nil), running: true) == [47], "no layout to read: the US key")
+        // Stopping is on the "." key of the layout. While a task runs, the US position works too.
+        for (name, l, code) in [("US", american, 47), ("French", french, 43), ("German", german, 47), ("Dvorak", dvorak, 14), ("Russian", russian, 47)] {
+            let key = CGKeyCode(code)
+            check(StopShortcut.codes(on: l, running: false) == [key], "\(name): ⌘⇧. is one key")
+            check(StopShortcut.codes(on: l, running: true) == (code == 47 ? [47] : [key, 47]), "\(name): and the former one during a task")
+            check(l.current?.stroke(".", command: true)?.code == key, "\(name): the one that types it")
+            check(press("cmd+shift+.", l) == nil, "\(name): Holo cannot stop Hover")
+        }
+        check(press("cmd+.", french) == nil && press("cmd+.", american) == KeyPress(code: 47, flags: cmd), "French: cmd+. is the same press")
+        check(StopShortcut.codes(on: KeyLayouts(current: nil, ascii: nil), running: true) == [47], "no layout to read: the US key")
 
-    // A shortcut held while the user spoke is not sent after their words.
-    check(Executor.outdated(heldForVoice: true, interruptedBefore: false, now: true), "held, then words for Hover: dropped")
-    check(!Executor.outdated(heldForVoice: true, interruptedBefore: false, now: false), "held for a noise: sent")
-    check(!Executor.outdated(heldForVoice: false, interruptedBefore: false, now: true), "a click of the user's keeps today's rule")
+        // A shortcut held while the user spoke is not sent after their words.
+        check(Executor.outdated(heldForVoice: true, interruptedBefore: false, now: true), "held, then words for Hover: dropped")
+        check(!Executor.outdated(heldForVoice: true, interruptedBefore: false, now: false), "held for a noise: sent")
+        check(!Executor.outdated(heldForVoice: false, interruptedBefore: false, now: true), "a click of the user's keeps today's rule")
 
-    // The layout is read at each press.
-    check(KeyLayouts.now(keyboardType: type).current != nil, "the layout in use can be read")
+        // The layout is read at each press.
+        check(KeyLayouts.now(keyboardType: type).current != nil, "the layout in use can be read")
 
-    // The guard judges the key that would be sent, not its name.
-    let lost = KeyLayouts(current: nil, ascii: french.current)
-    check(press("cmd+a", lost)?.code == 12, "without a readable layout, the one macOS falls back to")
-    check(HoloTools.translate(name: "hotkey", args: ["keys": "Meta+Q"]).risky?.label == "Quit the app", "meta is cmd")
-    check(HoloTools.translate(name: "hotkey", args: ["keys": "cmd+shift+q"]).risky?.label == "Log out", "logging out is risky")
+        // The guard judges the key that would be sent, not its name.
+        let lost = KeyLayouts(current: nil, ascii: french.current)
+        check(press("cmd+a", lost)?.code == 12, "without a readable layout, the one macOS falls back to")
+        check(HoloTools.translate(name: "hotkey", args: ["keys": "Meta+Q"]).risky?.label == "Quit the app", "meta is cmd")
+        check(HoloTools.translate(name: "hotkey", args: ["keys": "cmd+shift+q"]).risky?.label == "Log out", "logging out is risky")
 
-    // Every installed layout: a letter's shortcut arrives as that letter, or is refused; nothing asked for without
-    // quitting, closing or a screenshot turns into one.
-    let all =
-        TISCreateInputSourceList([kTISPropertyInputSourceType as String: kTISTypeKeyboardLayout as String] as CFDictionary, true)?
-        .takeRetainedValue() as? [TISInputSource] ?? []
-    var wrong: [String] = [], refused = 0, noStop: [String] = []
-    for source in all {
-        guard let layout = KeyLayout(source: source, keyboardType: type) else { continue }
-        let l = KeyLayouts(current: layout, ascii: us)
-        let stop = StopShortcut.codes(on: l, running: false)
-        if stop.count != 1 || layout.stroke(".", command: true)?.code != stop[0] { noStop.append(layout.id) }
-        for key in KeyMap.codes.keys where key.count == 1 {
-            for modifiers in ["cmd", "cmd+shift", "cmd+alt", "ctrl+cmd"] {
-                let line = modifiers + "+" + key
-                guard let p = press(line, l) else { refused += 1; continue }
-                let arrives = p.delivered(l) ?? ""
-                let harmless = HoloTools.destructive(arrives) == nil || HoloTools.destructive(line) != nil
-                let screenshot = p.flags.contains([cmd, shift]) && !p.flags.contains(.maskAlternate) && [20, 21, 22, 23].contains(p.code)
-                let letter = key.first!.isLetter && !arrives.hasSuffix("+" + key)
-                if !harmless || letter || (screenshot && !line.contains("shift")) { wrong.append("\(layout.id) \(line) → \(arrives)") }
+        // Every installed layout: a letter's shortcut arrives as that letter, or is refused; nothing asked for without
+        // quitting, closing or a screenshot turns into one.
+        let all =
+            TISCreateInputSourceList([kTISPropertyInputSourceType as String: kTISTypeKeyboardLayout as String] as CFDictionary, true)?
+            .takeRetainedValue() as? [TISInputSource] ?? []
+        var wrong: [String] = [], refused = 0, noStop: [String] = []
+        for source in all {
+            guard let layout = KeyLayout(source: source, keyboardType: type) else { continue }
+            let l = KeyLayouts(current: layout, ascii: us)
+            let stop = StopShortcut.codes(on: l, running: false)
+            if stop.count != 1 || layout.stroke(".", command: true)?.code != stop[0] { noStop.append(layout.id) }
+            for key in KeyMap.codes.keys where key.count == 1 {
+                for modifiers in ["cmd", "cmd+shift", "cmd+alt", "ctrl+cmd"] {
+                    let line = modifiers + "+" + key
+                    guard let p = press(line, l) else { refused += 1; continue }
+                    let arrives = p.delivered(l) ?? ""
+                    let harmless = HoloTools.destructive(arrives) == nil || HoloTools.destructive(line) != nil
+                    let screenshot = p.flags.contains([cmd, shift]) && !p.flags.contains(.maskAlternate) && [20, 21, 22, 23].contains(p.code)
+                    let letter = key.first!.isLetter && !arrives.hasSuffix("+" + key)
+                    if !harmless || letter || (screenshot && !line.contains("shift")) { wrong.append("\(layout.id) \(line) → \(arrives)") }
+                }
             }
         }
+        check(all.count > 100 && wrong.isEmpty, "\(all.count) layouts, \(refused) refused, wrong: \(wrong.prefix(12))")
+        check(noStop.isEmpty, "⌘⇧. is on the \".\" key of every layout, not of \(noStop)")
     }
-    check(all.count > 100 && wrong.isEmpty, "\(all.count) layouts, \(refused) refused, wrong: \(wrong.prefix(12))")
-    check(noStop.isEmpty, "⌘⇧. is on the \".\" key of every layout, not of \(noStop)")
-}
+#endif

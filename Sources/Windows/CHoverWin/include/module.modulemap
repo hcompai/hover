@@ -7,5 +7,6 @@ module CHoverWin {
   header "neural.h"
   header "office.h"
   header "sandbox.h"
+  header "words.h"
   export *
 }
