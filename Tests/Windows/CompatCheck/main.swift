@@ -20,6 +20,20 @@ if CommandLine.arguments.count > 2, CommandLine.arguments[1] == "network" {
     exit(failures == 0 ? 0 : 1)
 }
 
+// What Accessibility says of the field that has the keyboard, for a look by hand.
+if CommandLine.arguments.last == "field" {
+    if CommandLine.arguments.count > 2, let wait = Double(CommandLine.arguments[1]) { Thread.sleep(forTimeInterval: wait) }
+    var found: CFTypeRef?
+    AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute as CFString, &found)
+    guard let field = found as? AXUIElement else { print("no focused field"); exit(1) }
+    for name in [kAXRoleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXSelectedTextRangeAttribute] {
+        var value: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(field, name as CFString, &value)
+        print(name, status, (value as? String)?.debugDescription ?? value.map { "\($0)" } ?? "nothing")
+    }
+    exit(0)
+}
+
 languageChecks()
 
 // A number is never taken for a boolean, nor the other way round.

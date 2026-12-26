@@ -13,6 +13,8 @@
 #include <vector>
 #include "include/ax.h"
 #include "include/office.h"
+#include <propsys.h>
+#include <appmodel.h>
 
 using Microsoft::WRL::ComPtr;
 
@@ -164,6 +166,26 @@ uint16_t *hv_apps(void) {
   }
   if (SUCCEEDED(com)) CoUninitialize();
   return copied(out);
+}
+
+bool hv_app_is(uint32_t pid, int64_t window, const uint16_t *identifier) {
+  std::wstring id((const wchar_t *)identifier);
+  // Its window may say whose it is; else its package does.
+  ComPtr<IPropertyStore> store;
+  if (window && SUCCEEDED(SHGetPropertyStoreForWindow((HWND)(intptr_t)window, IID_PPV_ARGS(&store)))) {
+    PROPVARIANT value;
+    PropVariantInit(&value);
+    bool same = SUCCEEDED(store->GetValue(PKEY_AppUserModel_ID, &value)) && value.vt == VT_LPWSTR && _wcsicmp(value.pwszVal, id.c_str()) == 0;
+    PropVariantClear(&value);
+    if (same) return true;
+  }
+  HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!process) return false;
+  wchar_t name[APPLICATION_USER_MODEL_ID_MAX_LENGTH] = {};
+  UINT32 length = APPLICATION_USER_MODEL_ID_MAX_LENGTH;
+  LONG found = GetApplicationUserModelId(process, &length, name);
+  CloseHandle(process);
+  return found == ERROR_SUCCESS && _wcsicmp(name, id.c_str()) == 0;
 }
 
 int64_t hv_app_open(const uint16_t *identifier) {

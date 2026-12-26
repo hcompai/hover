@@ -27,6 +27,8 @@
                 // From inside the loop, as everything that follows.
                 DispatchQueue.main.async {
                     app.start()
+                    // The Start menu takes a second or two to read: before the first request, not during it.
+                    DispatchQueue.global(qos: .utility).async { _ = InstalledApps.all() }
                     if let link { heard(link) }
                 }
                 exit(NSApplication.shared.run())

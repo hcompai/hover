@@ -61,13 +61,13 @@ enum H {
         #if os(Windows)
             return NSFont(family: family, size: size, weight: weight)
         #else
-        let wght = 0x77676874  // 'wght'
-        let desc = NSFontDescriptor(fontAttributes: [
-            .family: family,
-            NSFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wght: weight],
-        ])
-        guard let font = NSFont(descriptor: desc, size: size), font.familyName == family else { return nil }
-        return font
+            let wght = 0x77676874  // 'wght'
+            let desc = NSFontDescriptor(fontAttributes: [
+                .family: family,
+                NSFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [wght: weight],
+            ])
+            guard let font = NSFont(descriptor: desc, size: size), font.familyName == family else { return nil }
+            return font
         #endif
     }
 }

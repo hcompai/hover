@@ -115,6 +115,14 @@ public final class NSEvent: @unchecked Sendable {
 
     /// On the hooks' thread, which must not wait.
     private static func saw(_ input: hv_input) {
+        #if DEBUG
+            if ProcessInfo.processInfo.environment["HOVER_SEEN"] == "input" {
+                FileHandle.standardError.write(
+                    Data(
+                        "input \(input.kind) \(input.x),\(input.y) by \(input.dx),\(input.dy) vk \(input.vk) down \(input.down) tag \(input.tag) own \(input.own)\n"
+                            .utf8))
+            }
+        #endif
         guard !input.own, let event = event(input) else { return }
         let kind = EventTypeMask.of(event.type)
         DispatchQueue.main.async {

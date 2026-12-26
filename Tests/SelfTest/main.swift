@@ -7,6 +7,9 @@ import Foundation
 // Self-tests for the Holo path (no network, no input events). Run: scripts/test.sh
 
 ToolSandbox.serveIfAsked()
+#if os(Windows)
+    if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--hear" { exit(await hear(URL(fileURLWithPath: CommandLine.arguments[2]))) }
+#endif
 
 var failures = 0, checks = 0
 func check(_ ok: Bool, _ what: String, file: String = #file, line: Int = #line) {

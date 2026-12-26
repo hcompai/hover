@@ -1,3 +1,4 @@
+import CHoverWin
 import WinSDK
 
 /// Programs that run, by process.
@@ -386,5 +387,16 @@ extension NSRunningApplication {
             DesktopWindow.owner(hwnd) == processIdentifier && GetWindow(hwnd, UINT(GW_OWNER)) == nil
                 && GetWindowLongW(hwnd, GWL_EXSTYLE) & LONG(WS_EX_TOOLWINDOW) == 0 && !DesktopWindow.title(hwnd).isEmpty && !DesktopWindow.isDesktop(hwnd)
         } ? .regular : .accessory
+    }
+}
+
+extension NSRunningApplication {
+    /// The program of an app of the Start menu that has a window now, by the name Windows gives that app.
+    public static func running(app id: String) -> NSRunningApplication? {
+        let name = Array(id.utf16) + [0]
+        return DesktopWindow.all().first { hwnd in
+            DesktopWindow.layer(hwnd) == 0 && !DesktopWindow.title(hwnd).isEmpty
+                && hv_app_is(UInt32(bitPattern: DesktopWindow.owner(hwnd)), Int64(Int(bitPattern: hwnd)), name)
+        }.flatMap { NSRunningApplication(processIdentifier: DesktopWindow.owner($0)) }
     }
 }

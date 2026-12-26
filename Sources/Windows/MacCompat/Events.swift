@@ -140,7 +140,15 @@ public final class CGEvent {
         case .key(let code, let down):
             let up = down ? 0 : DWORD(KEYEVENTF_KEYUP)
             if !text.isEmpty {
-                for unit in text { key(0, unit, DWORD(KEYEVENTF_UNICODE) | up) }
+                // Each letter goes up before the next: two that follow would else count as one held, and "ll" arrive as "l".
+                // The two halves of an emoji go together.
+                var i = 0
+                while down, i < text.count {
+                    let letter = text[i..<min(text.count, UTF16.isLeadSurrogate(text[i]) ? i + 2 : i + 1)]
+                    for unit in letter { key(0, unit, DWORD(KEYEVENTF_UNICODE)) }
+                    for unit in letter { key(0, unit, DWORD(KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)) }
+                    i += letter.count
+                }
             } else if let k = WindowsKey(code) {
                 key(k.vk, k.scan, (k.extended ? DWORD(KEYEVENTF_EXTENDEDKEY) : 0) | up)
             }

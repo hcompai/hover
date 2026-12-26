@@ -98,7 +98,11 @@
             guard let url = resolve(query) else { throw InputError("No installed app matches \"\(query)\".") }
             let name = displayName(url), before = NSWorkspace.shared.frontmostApplication?.processIdentifier
             var wanted: (NSRunningApplication) -> Bool = { $0.processIdentifier != before }
-            if let app = StartMenu.app(url),
+            if let app = StartMenu.app(url), app.program.isEmpty, let open = NSRunningApplication.running(app: app.id) {
+                // Opened again, it would only get another window.
+                open.activate()
+                wanted = { $0 == open }
+            } else if let app = StartMenu.app(url),
                 app.program.isEmpty || identifier(url).map({ NSRunningApplication.runningApplications(withBundleIdentifier: $0) })?.isEmpty != false
             {
                 let id = Array(app.id.utf16) + [0]

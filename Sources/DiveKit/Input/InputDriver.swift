@@ -15,7 +15,12 @@ public struct InputError: Error, CustomStringConvertible, Sendable {
 /// Every event carries `InputDriver.tag` so the takeover monitor can tell our input
 /// from the user's.
 @MainActor public final class InputDriver {
-    public static let tag: Int64 = 0x4850_5249_4D45_3031  // "HPRIME01"
+    #if os(Windows)
+        /// Windows gives back 32 bits of it.
+        public static let tag: Int64 = 0x4D45_3031
+    #else
+        public static let tag: Int64 = 0x4850_5249_4D45_3031  // "HPRIME01"
+    #endif
     private let source = CGEventSource(stateID: .privateState)
     /// Called with every pointer position we move to (drives the on-screen companion).
     public var onPointer: ((CGPoint) -> Void)?

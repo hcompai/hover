@@ -21,6 +21,8 @@ bool hv_recycles(const uint16_t *path);
 
 /// The Start menu's apps, one a line: name, identifier, program (empty for a store app), between tabs.
 uint16_t *hv_apps(void);
+/// Whether a program, or one of its windows, is this app of the Start menu.
+bool hv_app_is(uint32_t pid, int64_t window, const uint16_t *identifier);
 /// Opens one of them, by its identifier. Its process when Windows says it, 0 when it does not, -1 when it did not open.
 int64_t hv_app_open(const uint16_t *identifier);
 

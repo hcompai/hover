@@ -146,7 +146,9 @@ import DiveKit
     /// The words in the capsule (nil: the sphere alone). `hold` clears them after that many seconds.
     func say(_ text: String?, detail more: String? = nil, quiet: Bool = false, hold: Double? = nil) {
         noticeTimer?.cancel(); noticeTimer = nil
-        said = text.flatMap { $0.isEmpty ? nil : Said(text: localWords(Phrases.shown($0)), detail: more.map { localWords(Phrases.shown($0)) } ?? "", quiet: quiet) }
+        said = text.flatMap {
+            $0.isEmpty ? nil : Said(text: localWords(Phrases.shown($0)), detail: more.map { localWords(Phrases.shown($0)) } ?? "", quiet: quiet)
+        }
         wake()
         guard let hold else { return }
         let work = DispatchWorkItem { [weak self] in
