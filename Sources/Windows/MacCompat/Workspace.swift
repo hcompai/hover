@@ -406,3 +406,27 @@ public func appOfWindow(_ id: CGWindowID) -> String? {
     var name = [UInt16](repeating: 0, count: 512)
     return hv_window_app(Int64(id), &name, Int32(name.count)) ? String(decodingCString: name, as: UTF16.self) : nil
 }
+
+extension NSRunningApplication {
+    /// It runs with more rights than Hover, as administrator: Windows drops what Hover sends it, without a word.
+    public var outranksHover: Bool {
+        guard let theirs = Self.rank(DWORD(bitPattern: processIdentifier)), let ours = Self.own else { return true }
+        return theirs > ours
+    }
+    private static let own = rank(GetCurrentProcessId())
+    /// The integrity level of a program. Nil when Windows does not say: it says it for every program of the user's own rank.
+    private static func rank(_ pid: DWORD) -> DWORD? {
+        guard let process = OpenProcess(DWORD(PROCESS_QUERY_LIMITED_INFORMATION), false, pid) else { return nil }
+        defer { CloseHandle(process) }
+        var token: HANDLE?
+        guard OpenProcessToken(process, DWORD(TOKEN_QUERY), &token), let token else { return nil }
+        defer { CloseHandle(token) }
+        var room = [UInt64](repeating: 0, count: 64), size: DWORD = 0
+        return room.withUnsafeMutableBytes { raw -> DWORD? in
+            guard GetTokenInformation(token, TokenIntegrityLevel, raw.baseAddress, DWORD(raw.count), &size) else { return nil }
+            let sid = raw.bindMemory(to: TOKEN_MANDATORY_LABEL.self)[0].Label.Sid
+            guard let count = GetSidSubAuthorityCount(sid)?.pointee, count > 0 else { return nil }
+            return GetSidSubAuthority(sid, DWORD(count) - 1)?.pointee
+        }
+    }
+}

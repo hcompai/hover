@@ -8,13 +8,12 @@ import WinSDK
 public final class NSScreen: @unchecked Sendable {
     let id: CGDirectDisplayID
     /// In pixels, from the top.
-    let pixels: CGRect
+    public let pixels: CGRect
     public let frame: CGRect, visibleFrame: CGRect, backingScaleFactor: CGFloat
     public var deviceDescription: [NSDeviceDescriptionKey: Any] { [NSDeviceDescriptionKey("NSScreenNumber"): id] }
 
-    private init(_ m: Monitor, base: CGFloat) {
+    private init(_ m: Monitor, scale: CGFloat, base: CGFloat) {
         (id, pixels) = (m.id, m.frame)
-        let scale = Self.scale(m)
         func points(_ r: CGRect) -> CGRect {
             let x = m.frame.minX + (r.minX - m.frame.minX) / scale, y = m.frame.minY + (r.minY - m.frame.minY) / scale
             return CGRect(x: x, y: base - y - r.height / scale, width: r.width / scale, height: r.height / scale)
@@ -33,14 +32,25 @@ public final class NSScreen: @unchecked Sendable {
     public static var screens: [NSScreen] {
         lock.withLock {
             if known.isEmpty {
-                let all = monitors().sorted { $0.main && !$1.main }, base = all.first.map { $0.frame.minY + $0.frame.height / scale($0) } ?? 0
-                known = all.map { NSScreen($0, base: base) }
+                known = arranged(monitors().map { ($0, scale($0)) })
             }
             return known
         }
     }
+    private static func arranged(_ all: [(Monitor, CGFloat)]) -> [NSScreen] {
+        let all = all.sorted { $0.0.main && !$1.0.main }, base = all.first.map { $0.0.frame.minY + $0.0.frame.height / $0.1 } ?? 0
+        return all.map { NSScreen($0.0, scale: $0.1, base: base) }
+    }
+    /// Displays that are not there, for the checks: the main one first, each by its pixels and its scale.
+    public static func pretend(_ all: [(pixels: CGRect, scale: CGFloat)]) {
+        let made = arranged(
+            all.enumerated().map { i, one in
+                (Monitor(id: CGDirectDisplayID(i + 1), handle: HMONITOR(bitPattern: 1)!, frame: one.pixels, work: one.pixels, main: i == 0), one.scale)
+            })
+        lock.withLock { known = made }
+    }
     /// The displays changed.
-    static func forget() { lock.withLock { known = [] } }
+    public static func forget() { lock.withLock { known = [] } }
     public static var main: NSScreen? { screens.first }
 
     /// Where a pixel of the desktop is.
@@ -62,7 +72,7 @@ public final class NSScreen: @unchecked Sendable {
         return screens.max { shared($0) < shared($1) }
     }
     /// A rectangle in pixels of the desktop, from the top.
-    func pixels(_ r: CGRect) -> CGRect {
+    public func pixels(_ r: CGRect) -> CGRect {
         let k = backingScaleFactor
         return CGRect(x: pixels.minX + (r.minX - frame.minX) * k, y: pixels.minY + (frame.maxY - r.maxY) * k, width: r.width * k, height: r.height * k).integral
     }
@@ -455,6 +465,8 @@ let touchClass = "HoverTouch", faceClass = "HoverFace"
 
     private static let spoken = hv_spoken_source(
         list: { window, sink, to in
+            // Asked from elsewhere, it says nothing rather than read windows that are changing.
+            guard Thread.isMainThread else { return }
             MainActor.assumeIsolated {
                 guard let hwnd = HWND(bitPattern: Int(window)), let mine = NSWindow.windows[hwnd], let sink, mine.isVisible else { return }
                 for item in mine.contentView?.spoken() ?? [] {
@@ -881,8 +893,12 @@ public final class NSApplication: Sendable {
         // From inside a menu, the loop has to hear it.
         PostMessageW(Heart.shared.window, UINT(WM_NULL), 0, 0)
     }
-    /// The sizes this program is told are those of the pixels. First thing.
-    public static func useRealPixels() { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT(bitPattern: -4)) }
+    /// First thing, on the main thread. The sizes this program is told are those of the pixels, and what others ask of its windows (a
+    /// screen reader) comes to this thread, which must say so before it uses anything of COM's.
+    public static func begin() {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT(bitPattern: -4))
+        OleInitialize(nil)
+    }
 }
 public var NSApp: NSApplication? { .shared }
 

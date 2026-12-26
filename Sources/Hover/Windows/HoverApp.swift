@@ -11,7 +11,7 @@
         @MainActor private static var delegate: AppDelegate?
 
         static func main() {
-            NSApplication.useRealPixels()
+            NSApplication.begin()
             NSApplication.name("HCompany.Hover")
             MainActor.assumeIsolated {
                 if CommandLine.arguments.dropFirst() == ["--erase"] { exit(AppDelegate.erase()) }

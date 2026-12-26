@@ -417,6 +417,11 @@ public enum InkEvent: Sendable {
         }
         clipboard.settleClick()
         switch command {
+        case .type, .typeReplacing, .typeAppending, .press:
+            if let why = Self.outOfReach(NSWorkspace.shared.frontmostApplication) { throw InputError(why) }
+        default: break
+        }
+        switch command {
         case .open(let name):
             focus = nil
             return try await AppLauncher.open(name)
@@ -617,6 +622,16 @@ public enum InkEvent: Sendable {
         }
     }
 
+    /// Why Hover can do nothing in an app: on Windows, what runs as administrator takes neither its clicks nor its keys, and says nothing.
+    private static func outOfReach(_ app: NSRunningApplication?) -> String? {
+        #if os(Windows)
+            guard let app, app.outranksHover else { return nil }
+            return "\(app.localizedName ?? "This app") runs as administrator, so Windows does not let you act in it. Tell the user to do this part."
+        #else
+            return nil
+        #endif
+    }
+
     private func refuseOwnWindow(at p: CGPoint) throws {
         if let why = unseen(at: p) { throw InputError(why) }
     }
@@ -640,6 +655,7 @@ public enum InkEvent: Sendable {
             // The Dock's window, or a notification's, covers the whole screen: it counts only where it shows something.
             if info[kCGWindowLayer as String] as? Int ?? 0 > 0, AXTarget.owner(at: p) != pid { continue }
             guard let app = NSRunningApplication(processIdentifier: pid) else { return nil }
+            if let why = Self.outOfReach(app) { return why }
             if HiddenApps.hides(app.bundleIdentifier) {
                 return
                     "That point is covered by \(app.localizedName ?? "an app") that the user keeps hidden from you. Choose another point, or open the app you need."

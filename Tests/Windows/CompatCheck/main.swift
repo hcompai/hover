@@ -36,6 +36,41 @@ if CommandLine.arguments.last == "field" {
 
 languageChecks()
 
+// Displays of several scales, side by side, above and to the left: every pixel has one place, and finds its way back.
+for (name, displays) in [
+    (
+        "a laptop at 150 % and a screen at 100 %",
+        [(CGRect(x: 0, y: 0, width: 2880, height: 1800), 1.5), (CGRect(x: 2880, y: 200, width: 1920, height: 1080), 1.0)]
+    ),
+    (
+        "a 4K screen at 200 %, one on its left and one above",
+        [
+            (CGRect(x: 0, y: 0, width: 3840, height: 2160), 2.0), (CGRect(x: -2560, y: -300, width: 2560, height: 1440), 1.25),
+            (CGRect(x: 400, y: -1080, width: 1920, height: 1080), 1.0),
+        ]
+    ),
+] as [(String, [(CGRect, CGFloat)])] {
+    NSScreen.pretend(displays.map { (pixels: $0.0, scale: $0.1) })
+    let screens = NSScreen.screens
+    check(
+        zip(screens, displays).allSatisfy { $0.frame.width == $1.0.width / $1.1 && $0.pixels($0.frame) == $1.0 } && screens[0].frame.minY == 0,
+        "\(name): each has its size")
+    check(
+        screens.indices.allSatisfy { i in screens.indices.allSatisfy { i == $0 || !screens[i].frame.insetBy(dx: 0.5, dy: 0.5).intersects(screens[$0].frame) } },
+        "none covers another")
+    var astray = 0
+    for (screen, display) in zip(screens, displays) {
+        for x in stride(from: display.0.minX, to: display.0.maxX, by: 97) {
+            for y in stride(from: display.0.minY, to: display.0.maxY, by: 89) {
+                let p = NSScreen.point(CGPoint(x: x, y: y)), back = screen.pixels(CGRect(x: p.x, y: p.y, width: 0.001, height: 0.001))
+                if !screen.frame.insetBy(dx: -0.01, dy: -0.01).contains(p) || abs(back.minX - x) > 1 || abs(back.minY - y) > 1 { astray += 1 }
+            }
+        }
+    }
+    check(astray == 0, "every pixel finds its way back: \(astray) do not")
+}
+NSScreen.forget()
+
 // A number is never taken for a boolean, nor the other way round.
 let one: Any = NSNumber(value: 1), yes: Any = true
 check(CFGetTypeID(yes) == CFBooleanGetTypeID() && CFGetTypeID(NSNumber(value: true)) == CFBooleanGetTypeID(), "true is a boolean")
