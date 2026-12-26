@@ -168,6 +168,17 @@ uint16_t *hv_apps(void) {
   return copied(out);
 }
 
+bool hv_window_app(int64_t window, uint16_t *id, int32_t room) {
+  ComPtr<IPropertyStore> store;
+  if (FAILED(SHGetPropertyStoreForWindow((HWND)(intptr_t)window, IID_PPV_ARGS(&store)))) return false;
+  PROPVARIANT value;
+  PropVariantInit(&value);
+  bool found = SUCCEEDED(store->GetValue(PKEY_AppUserModel_ID, &value)) && value.vt == VT_LPWSTR && (int32_t)wcslen(value.pwszVal) < room;
+  if (found) wcscpy_s((wchar_t *)id, room, value.pwszVal);
+  PropVariantClear(&value);
+  return found;
+}
+
 bool hv_app_is(uint32_t pid, int64_t window, const uint16_t *identifier) {
   std::wstring id((const wchar_t *)identifier);
   // Its window may say whose it is; else its package does.

@@ -90,7 +90,7 @@ private struct Shown: Equatable {
     let id: CGWindowID, pid: pid_t, frame: CGRect, solid: Bool
     static func all() -> [Shown] {
         DesktopWindow.onScreen().map {
-            Shown(id: DesktopWindow.id($0), pid: DesktopWindow.owner($0), frame: DesktopWindow.frame($0), solid: DesktopWindow.alpha($0) >= 1)
+            Shown(id: DesktopWindow.id($0), pid: DesktopWindow.owner($0), frame: DesktopWindow.frame($0), solid: DesktopWindow.isOpaque($0))
         }
     }
 }

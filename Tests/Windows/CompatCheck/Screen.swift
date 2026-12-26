@@ -46,6 +46,15 @@ private final class Ear: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked 
     let read = try lines(screen).joined(separator: "\n")
     check(read.contains(words), "the words are read on the screenshot")
 
+    // Something clear and as large as the display is over everything, as Hover's own layer is: it covers nothing.
+    let overlay = "STATIC".withCString(encodedAs: UTF16.self) {
+        CreateWindowExW(
+            DWORD(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE), $0, nil, DWORD(WS_POPUP) | DWORD(WS_VISIBLE), 0, 0,
+            Int32(display.width), Int32(display.height), nil, nil, nil, nil)
+    }
+    defer { DestroyWindow(overlay) }
+    check(overlay.map(DesktopWindow.isOpaque) == false, "a window that draws its own transparency is no cover")
+
     // Hidden, by window and by app: its words are nowhere, the rest is there.
     for (name, filter) in [
         ("window", SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [window])),

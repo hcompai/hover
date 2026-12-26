@@ -58,6 +58,7 @@ import Foundation
             "Example Domains, Private Browsing", "Page de démarrage, navigation privée", "Startseite, „Privates Surfen“", "スタートページ、プライベートブラウズ",
             "Example Domains - Google Chrome (Incognito)", "Example Domains - Google Chrome (Navigation privée)", "(ja) - Google Chrome（シークレット モード）",
             "Example Domains - Microsoft Edge (InPrivate)", "Example Domains — Private Browsing",
+            "Example Domain - [InPrivate] - Microsoft\u{200b} Edge", "Example and 2 more pages - [InPrivate] - Microsoft\u{200b} Edge",
         ].allSatisfy(HiddenWindows.isPrivate), "private windows")
     check(
         ![

@@ -142,6 +142,17 @@ public enum DesktopWindow {
         return 0
     }
 
+    /// Whether nothing shows through it in a picture of the desktop. Only what is sure counts: a program that draws its own transparency
+    /// (an overlay as large as the display, such as Hover's own), a cut shape, or a window that keeps itself out of pictures hides nothing
+    /// of what is under it.
+    public static func isOpaque(_ hwnd: HWND) -> Bool {
+        guard GetWindowLongW(hwnd, GWL_EXSTYLE) & LONG(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOREDIRECTIONBITMAP) == 0 else { return false }
+        var affinity: DWORD = 0
+        guard GetWindowDisplayAffinity(hwnd, &affinity), affinity == DWORD(WDA_NONE) else { return false }
+        var region = RECT()
+        return GetWindowRgnBox(hwnd, &region) == 0
+    }
+
     static func alpha(_ hwnd: HWND) -> Double {
         // All but clear, yet it takes the mouse: it counts as what Hover shows there.
         if className(hwnd) == touchClass { return 1 }

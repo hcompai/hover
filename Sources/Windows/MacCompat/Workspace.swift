@@ -400,3 +400,9 @@ extension NSRunningApplication {
         }.flatMap { NSRunningApplication(processIdentifier: DesktopWindow.owner($0)) }
     }
 }
+
+/// The app a window says it belongs to, as the taskbar groups it.
+public func appOfWindow(_ id: CGWindowID) -> String? {
+    var name = [UInt16](repeating: 0, count: 512)
+    return hv_window_app(Int64(id), &name, Int32(name.count)) ? String(decodingCString: name, as: UTF16.self) : nil
+}

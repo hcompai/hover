@@ -127,6 +127,9 @@ enum HiddenWindows {
         guard !unreadable(list[0]), !unreadable(list[1]) else { return .hidden }
         let text = list.map { $0 as? String ?? "" }
         if Preferences.hidePrivateWindows, isPrivate(title: text[0]) { return .hidden }
+        #if os(Windows)
+            if Preferences.hidePrivateWindows, PrivateWindows.mayBe(window, id: id) { return .hidden }
+        #endif
         // Chrome and the browsers built on it give the page's address on the window itself.
         if !text[1].isEmpty {
             let bar = engine == .other && !HiddenSites.hides(text[1]) ? chromeBar(of: window, id: id) : nil
@@ -239,6 +242,8 @@ enum HiddenWindows {
 
     /// Browsers say it only in the window's title, in the user's language.
     static func isPrivate(title: String) -> Bool {
+        // "Page - [InPrivate] - Microsoft Edge" on Windows.
+        if title.contains(" [InPrivate] ") { return true }
         // "Page - Google Chrome (Incognito)". A named profile comes after a dash instead: "Page - Google Chrome - Work (H)".
         if title.range(of: #"[-–—] (Google Chrome|Chromium|Microsoft Edge|Brave|Vivaldi|Opera)( \w+)? ?[(（][^()（）]+[)）]$"#, options: .regularExpression) != nil
         {

@@ -1,4 +1,5 @@
 #if os(Windows)
+    import AppKit
     import Foundation
     @testable import DiveKit
 
@@ -18,6 +19,20 @@
             print(
                 "\(file.lastPathComponent): \(pcm.count / 32) ms of sound in \(took) ms, \(speech) of \(heard.count) windows are speech, \(heard.last ?? 1) at the end: \(words)"
             )
+        }
+        return 0
+    }
+
+    /// `SelfTest --look`: which windows on the desktop are hidden from Holo now.
+    func lookAround() -> Int32 {
+        let started = Date(), look = HiddenWindows.look()
+        print("looked in \(Int(Date().timeIntervalSince(started) * 1000)) ms, \(look.browsers.count) windows of browsers")
+        for app in NSWorkspace.shared.runningApplications {
+            print("  \(app.processIdentifier) \(app.bundleIdentifier ?? "?") \(HiddenWindows.engine(app).map { "\($0)" } ?? "-")")
+        }
+        for info in CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [] {
+            guard let id = info[kCGWindowNumber as String] as? CGWindowID else { print("no number"); continue }
+            print(look.hidden[id] == nil ? "  seen  " : "  HIDDEN", info[kCGWindowOwnerPID as String] ?? "", info[kCGWindowName as String] ?? "")
         }
         return 0
     }
