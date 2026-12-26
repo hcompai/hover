@@ -54,7 +54,7 @@ import ImageIO
         /// Prepare a dependent step during intermediate outcome verification.
         /// Opt in separately from predictions during screen settling.
         /// Screenshot width sent to the model.
-        public var maxWidth = Preferences.maxWidth  // 1120: clicks as precise as 1280 (24/30), ~150 ms faster
+        public var maxWidth = Preferences.maxWidth
         /// Screenshots kept in context (Holo is trained on 3).
         public var images = 3
         /// Keep a live capture of the display during a session (faster observations and settling).

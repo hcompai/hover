@@ -278,6 +278,9 @@ screen content and server load.
 - **Several moves per call.** `press_keys` lets Holo send its next 3–4 moves at once in a keyboard game.
 - **Light context.** Earlier screenshots stay in context at 480 px: three full frames took 927 ms to a decision,
   the current frame plus two small ones 590 ms, as fast as one frame.
+- **Sharp screenshots.** The current one is up to 1920 px wide; a smaller screen is sent at one pixel per point. In a copy of
+  the night bench, a 2560 × 1440 screen went from 58% of runs finished at 1120 px to 76%, and a 1512 × 982 one from 67% to 77%
+  (47 tasks, 364 runs each). A step takes 0.1–0.2 s longer, a finished task no longer.
 - **One memory for long tasks.** The history is the only one, and it gets lighter with age (`WorkingMemory.swift`). The text of
   each earlier screenshot, read on this Mac, is written beside it: whole for a new page, only what came and went for a
   screen seen before. It stays when the screenshot goes. Past 40 steps (or 40,000 characters of screen text) the older

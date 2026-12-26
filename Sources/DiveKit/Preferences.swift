@@ -76,8 +76,9 @@ public enum Preferences {
 
     public static var adaptiveThinking: Bool { store.object(forKey: "adaptiveThinking") as? Bool ?? true }
 
-    /// Screenshot width sent to Holo (as precise as 1280 on the click bench, ~150 ms faster)
-    public static var maxWidth: Int { store.object(forKey: "maxWidth") as? Int ?? 1120 }
+    /// Largest width of the screenshots sent to Holo. A smaller screen is sent at one pixel per point. At 1120 a step is
+    /// 0.1–0.2 s faster, but Holo misses more small text and small targets on a large screen
+    public static var maxWidth: Int { store.object(forKey: "maxWidth") as? Int ?? 1920 }
 
     public static var stream: Bool { store.object(forKey: "stream") as? Bool ?? true }
 
