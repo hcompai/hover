@@ -10,6 +10,7 @@ ToolSandbox.serveIfAsked()
 #if os(Windows)
     if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--hear" { exit(await hear(URL(fileURLWithPath: CommandLine.arguments[2]))) }
     if CommandLine.arguments.dropFirst() == ["--look"] { exit(lookAround()) }
+    if CommandLine.arguments.dropFirst() == ["--weigh"] { exit(await weigh()) }
     if CommandLine.arguments.count == 4, CommandLine.arguments[1] == "--update" {
         exit(update(URL(fileURLWithPath: CommandLine.arguments[2]), over: CommandLine.arguments[3]))
     }
