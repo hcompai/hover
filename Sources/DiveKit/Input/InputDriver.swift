@@ -363,6 +363,15 @@ public struct InputError: Error, CustomStringConvertible, Sendable {
             for unit in line.utf16 {
                 if Task.isCancelled { throw CancellationError() }
                 chunk.append(unit)
+                #if os(Windows)
+                    // An emoji or a letter of another alphabet goes alone, and is read before the next.
+                    let whole = !(0xD800...0xDBFF).contains(unit), typed = CGEvent.isTyped(unit)
+                    if whole, !typed || chunk.count >= 4 {
+                        try flush()
+                        try? await Task.sleep(nanoseconds: typed ? 8_000_000 : 16_000_000)
+                    }
+                    if whole { continue }
+                #endif
                 // Never send the two halves of one scalar in separate key events.
                 if chunk.count >= 16 && !(0xD800...0xDBFF).contains(unit) {
                     try flush()

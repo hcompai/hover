@@ -169,8 +169,33 @@
             return mono
         }
 
+        #if DEBUG
+            /// `HOVER_MIC=recording.wav` (16 kHz mono): heard instead of the microphone, two seconds after it opens, for a PC without one.
+            private static let rehearsal = ProcessInfo.processInfo.environment["HOVER_MIC"].flatMap(Rehearsal.init)
+            private final class Rehearsal: @unchecked Sendable {
+                private let samples: [Float], lock = NSLock()
+                private var at = -32_000
+                init?(_ path: String) {
+                    guard let file = try? Data(contentsOf: URL(fileURLWithPath: path)), let mark = file.range(of: Data("data".utf8)) else { return nil }
+                    samples = Data(file[(mark.upperBound + 4)...]).withUnsafeBytes { $0.bindMemory(to: Int16.self).map { Float($0) / 32768 } }
+                }
+                func next(_ count: Int) -> [Float] {
+                    lock.withLock {
+                        defer { at += count }
+                        return (at..<at + count).map { samples.indices.contains($0) ? samples[$0] : 0 }
+                    }
+                }
+            }
+        #endif
+
         /// On the capture thread.
         private func heard(_ samples: UnsafePointer<Float>, _ count: Int) {
+            #if DEBUG
+                if let played = Self.rehearsal?.next(count) { return played.withUnsafeBufferPointer { take($0.baseAddress!, count) } }
+            #endif
+            take(samples, count)
+        }
+        private func take(_ samples: UnsafePointer<Float>, _ count: Int) {
             lock.withLock { health.heard(at: Self.now()) }
             guard count > 0, let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)) else { return }
             buffer.frameLength = AVAudioFrameCount(count)

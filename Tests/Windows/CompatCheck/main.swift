@@ -111,13 +111,35 @@ do {
     check(field != nil, "its text area is found")
     if let field {
         AXUIElementSetAttributeValue(field, kAXFocusedAttribute, kCFBooleanTrue)
-        let words = "Déjà vu — 你好 🎉 42 €"
-        for down in [true, false] {
-            let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
-            Array(words.utf16).withUnsafeBufferPointer { e?.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress) }
-            e?.post(tap: .cghidEventTap)
+        // As `InputDriver.type` does, on several keyboards: what is not on the one in use is typed too.
+        func write(_ words: String) async throws {
+            for letter in words {
+                for down in [true, false] {
+                    let e = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+                    Array(letter.utf16).withUnsafeBufferPointer { e?.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress) }
+                    e?.post(tap: .cghidEventTap)
+                }
+                try await Task.sleep(nanoseconds: letter.utf16.allSatisfy(CGEvent.isTyped) ? 3_000_000 : 16_000_000)
+            }
+            try await Task.sleep(nanoseconds: 600_000_000)
         }
-        try await Task.sleep(nanoseconds: 600_000_000)
+        let front = GetForegroundWindow(), before = GetKeyboardLayout(GetWindowThreadProcessId(front, nil))
+        for (name, code) in [("French", "0000040C"), ("German", "00000407"), ("Swiss", "0000100C"), ("Spanish", "0000040A"), ("American", "00000409")] {
+            let layout = code.withCString(encodedAs: UTF16.self) { LoadKeyboardLayoutW($0, 0) }
+            PostMessageW(front, UINT(WM_INPUTLANGCHANGEREQUEST), 0, LPARAM(Int(bitPattern: layout)))
+            try await Task.sleep(nanoseconds: 400_000_000)
+            check(GetKeyboardLayout(GetWindowThreadProcessId(front, nil)) == layout, "\(name) keyboard in use")
+            let all = "aaa BOOK qwertz azerty 1234 @#{[|\\~^`¨ êïñß «É» ;,:!?./§ user@example.com https://a.b/c?d=e&f=100% 你好 🎉 €"
+            try await write(all)
+            let got = attribute(field, kAXValueAttribute) as? String ?? ""
+            check(got.contains(all), "typed on a \(name) keyboard: \(got.debugDescription)")
+            AXUIElementSetAttributeValue(field, kAXValueAttribute, "" as CFString)
+            try await Task.sleep(nanoseconds: 200_000_000)
+        }
+        PostMessageW(front, UINT(WM_INPUTLANGCHANGEREQUEST), 0, LPARAM(Int(bitPattern: before)))
+        try await Task.sleep(nanoseconds: 300_000_000)
+        let words = "Déjà vu — 你好 🎉 42 €"
+        try await write(words)
         let read = attribute(field, kAXValueAttribute) as? String ?? ""
         check(read.contains(words), "typed text is read back whole: \(read.debugDescription)")
         key(0x37, true); key(0x00, true); key(0x00, false); key(0x37, false)  // ⌘A, which is Ctrl+A here

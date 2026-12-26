@@ -140,14 +140,21 @@ public final class CGEvent {
         case .key(let code, let down):
             let up = down ? 0 : DWORD(KEYEVENTF_KEYUP)
             if !text.isEmpty {
-                // Each letter goes up before the next: two that follow would else count as one held, and "ll" arrive as "l".
                 // The two halves of an emoji go together.
                 var i = 0
                 while down, i < text.count {
                     let letter = text[i..<min(text.count, UTF16.isLeadSurrogate(text[i]) ? i + 2 : i + 1)]
-                    for unit in letter { key(0, unit, DWORD(KEYEVENTF_UNICODE)) }
-                    for unit in letter { key(0, unit, DWORD(KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)) }
                     i += letter.count
+                    if let stroke = WindowsKey.stroke(letter.first!) {
+                        let altGr = DWORD(KEYEVENTF_EXTENDEDKEY)
+                        for held in stroke.held { key(held, 0, held == WORD(VK_RMENU) ? altGr : 0) }
+                        key(stroke.vk, stroke.scan, 0)
+                        key(stroke.vk, stroke.scan, DWORD(KEYEVENTF_KEYUP))
+                        for held in stroke.held.reversed() { key(held, 0, DWORD(KEYEVENTF_KEYUP) | (held == WORD(VK_RMENU) ? altGr : 0)) }
+                    } else {
+                        for unit in letter { key(0, unit, DWORD(KEYEVENTF_UNICODE)) }
+                        for unit in letter { key(0, unit, DWORD(KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)) }
+                    }
                 }
             } else if let k = WindowsKey(code) {
                 key(k.vk, k.scan, (k.extended ? DWORD(KEYEVENTF_EXTENDEDKEY) : 0) | up)
@@ -206,4 +213,32 @@ extension CGEvent {
             }
         }
     }
+}
+
+extension WindowsKey {
+    struct Stroke { let vk: WORD, scan: WORD, held: [WORD] }
+    /// The keys that write a letter on the layout in use, as a hand would press them. Windows also takes a letter without a key, but a
+    /// program that is slow to ask for it is given the last one sent in its place: such letters go one by one (`isTyped`).
+    static func stroke(_ letter: UInt16) -> Stroke? {
+        guard letter >= 32, let layout, !ImmIsIME(layout) else { return nil }
+        let found = VkKeyScanExW(letter, layout)
+        guard found != -1 else { return nil }
+        let vk = WORD(found & 0xFF), scan = WORD(truncatingIfNeeded: MapVirtualKeyExW(UINT(vk), UINT(MAPVK_VK_TO_VSC), layout)),
+            caps = GetKeyState(VK_CAPITAL) & 1
+        guard scan != 0 else { return nil }
+        // Caps Lock changes more than the letters on some layouts: what the keys give is asked, not guessed.
+        for held in [[], [VK_SHIFT], [VK_CONTROL, VK_MENU]] as [[Int32]] {
+            var state = [BYTE](repeating: 0, count: 256), out = [WCHAR](repeating: 0, count: 8)
+            for key in held { state[Int(key)] = 0x80 }
+            state[Int(VK_CAPITAL)] = BYTE(caps)
+            // 4: asking changes nothing for the next key.
+            guard ToUnicodeEx(UINT(vk), UINT(scan), &state, &out, 8, 4, layout) == 1, out[0] == letter else { continue }
+            return Stroke(vk: vk, scan: scan, held: held == [VK_CONTROL, VK_MENU] ? [WORD(VK_RMENU)] : held.map(WORD.init))
+        }
+        return nil
+    }
+}
+extension CGEvent {
+    /// A key of the layout in use writes it. Anything else has to be given the time to be read.
+    public static func isTyped(_ letter: UInt16) -> Bool { WindowsKey.stroke(letter) != nil }
 }
