@@ -20,3 +20,20 @@ let package = Package(
         .testTarget(name: "DiveKitTests", dependencies: ["DiveKit"], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )
+
+#if os(Windows)
+    // Sources/Windows gives the shared code the Apple modules it imports, over Win32.
+    let system = ["ole32", "oleaut32", "uiautomationcore", "user32", "dwmapi", "version", "shlwapi", "shell32", "advapi32"]
+    package.products = [.library(name: "MacCompat", targets: ["MacCompat"])]
+    package.targets = [
+        .target(name: "Carbon", path: "Sources/Windows/Carbon"),
+        .target(
+            name: "CHoverWin", path: "Sources/Windows/CHoverWin", cxxSettings: [.define("UNICODE"), .define("_UNICODE")],
+            linkerSettings: system.map { .linkedLibrary($0) }),
+        .target(
+            name: "MacCompat", dependencies: ["Carbon", "CHoverWin"], path: "Sources/Windows/MacCompat", swiftSettings: [.swiftLanguageMode(.v5)]),
+        .executableTarget(
+            name: "CompatCheck", dependencies: ["MacCompat"], path: "Tests/Windows/CompatCheck", swiftSettings: [.swiftLanguageMode(.v5)]),
+    ]
+    package.cxxLanguageStandard = .cxx20
+#endif

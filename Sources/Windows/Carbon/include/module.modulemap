@@ -1,0 +1,7 @@
+module Carbon {
+  export *
+  module HIToolbox {
+    header "HIToolbox.h"
+    export *
+  }
+}
