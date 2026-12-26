@@ -72,5 +72,4 @@ extension AppDelegate {
     static var branch: String? { Bundle.main.object(forInfoDictionaryKey: "HoverBranch") as? String }
 
     @objc func toggleVoiceFromMenuBar() { toggleVoice() }
-    @objc func forgetConversation() { agent.forgetConversation() }
 }

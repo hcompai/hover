@@ -24,6 +24,26 @@ public final class NSEvent: @unchecked Sendable {
 
     public let cgEvent: CGEvent?
     public init?(cgEvent: CGEvent) { self.cgEvent = cgEvent }
+    /// One that went to a window of Hover's own. `at`: from its lower left corner.
+    init(_ event: CGEvent, window: NSWindow, at: CGPoint, clicks: Int = 1) {
+        (cgEvent, self.window, locationInWindow, clickCount) = (event, window, at, clicks)
+    }
+    public private(set) weak var window: NSWindow?
+    public private(set) var locationInWindow = CGPoint.zero, clickCount = 1
+
+    public struct ModifierFlags: OptionSet, Sendable {
+        public let rawValue: UInt
+        public init(rawValue: UInt) { self.rawValue = rawValue }
+        public static let shift = Self(rawValue: 1 << 17), control = Self(rawValue: 1 << 18), option = Self(rawValue: 1 << 19),
+            command = Self(rawValue: 1 << 20)
+    }
+    /// Those held now: `control` is Ctrl and `option` is Alt.
+    public var modifierFlags: ModifierFlags {
+        var held: ModifierFlags = []
+        for (key, flag) in [(VK_SHIFT, ModifierFlags.shift), (VK_CONTROL, .control), (VK_MENU, .option), (VK_LWIN, .command), (VK_RWIN, .command)]
+        where GetKeyState(key) < 0 { held.insert(flag) }
+        return held
+    }
 
     public var type: EventType { EventType(cgEvent?.type ?? .null) }
     public var keyCode: UInt16 { cgEvent?.key ?? 0 }
@@ -43,8 +63,22 @@ public final class NSEvent: @unchecked Sendable {
     public static var pressedMouseButtons: Int {
         [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].enumerated().reduce(0) { $0 | (GetAsyncKeyState($1.element) < 0 ? 1 << $1.offset : 0) }
     }
-    /// From the top of the main screen, unlike AppKit's.
-    public static var mouseLocation: CGPoint { CGEvent.pointer }
+    public static var mouseLocation: CGPoint { NSScreen.point(CGEvent.pointer) }
+
+    /// Those that go to Hover's own windows, before they get there. The handler may change or keep one.
+    @MainActor static var local: [LocalMonitor] = []
+    @MainActor final class LocalMonitor {
+        let mask: EventTypeMask, handler: (NSEvent) -> NSEvent?
+        init(_ mask: EventTypeMask, _ handler: @escaping (NSEvent) -> NSEvent?) { (self.mask, self.handler) = (mask, handler) }
+    }
+    @MainActor public static func addLocalMonitorForEvents(matching mask: EventTypeMask, handler: @escaping (NSEvent) -> NSEvent?) -> Any? {
+        let monitor = LocalMonitor(mask, handler)
+        local.append(monitor)
+        return monitor
+    }
+    @MainActor static func filtered(_ event: NSEvent) -> NSEvent? {
+        local.filter { $0.mask.contains(.of(event.type)) }.reduce(event) { now, monitor in now.flatMap(monitor.handler) }
+    }
 
     // MARK: monitors
 
@@ -69,6 +103,7 @@ public final class NSEvent: @unchecked Sendable {
         return monitor
     }
     public static func removeMonitor(_ monitor: Any) {
+        if let monitor = monitor as? LocalMonitor { return MainActor.assumeIsolated { local.removeAll { $0 === monitor } } }
         let idle: OpaquePointer? = lock.withLock {
             monitors.removeAll { $0 === monitor as AnyObject }
             guard monitors.isEmpty else { return nil }

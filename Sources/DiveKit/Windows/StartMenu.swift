@@ -49,6 +49,14 @@
         }
     }
 
+    /// The programs of this PC, for the user to choose one: how Hover knows it, and its name.
+    public enum InstalledApps {
+        public static func all() -> [(id: String, name: String)] {
+            StartMenu.apps().compactMap { app in AppLauncher.identifier(app.url).map { ($0, app.name) } }
+        }
+        public static func name(_ url: URL) -> String { AppLauncher.displayName(url) }
+    }
+
     extension AppLauncher {
         /// The names people say, and what they are called in a Start menu.
         private static let said: [String: [String]] = [

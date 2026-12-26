@@ -55,11 +55,14 @@
                     guard ![0x45, 0x4E].contains(p.code) else { continue }
                     let arrives = p.delivered(l) ?? "", asked = modifiers.replacingOccurrences(of: "cmd+shift", with: "shift+cmd") + "+" + key
                     let harm = HoloTools.destructive(arrives) != nil && HoloTools.destructive(asked) == nil
-                    if harm || key.first!.isLetter && !arrives.hasSuffix("+" + key) || p.flags.contains(alt) { wrong.append("\(layout.id) \(asked) → \(arrives)") }
+                    if harm || key.first!.isLetter && !arrives.hasSuffix("+" + key) || p.flags.contains(alt) {
+                        wrong.append("\(layout.id) \(asked) → \(arrives)")
+                    }
                 }
             }
         }
-        check((all?.count ?? 0) > 100 && sent > 5000 && wrong.isEmpty, "\(all?.count ?? 0) layouts, \(sent) sent, \(refused) refused, wrong: \(wrong.prefix(12))")
+        check(
+            (all?.count ?? 0) > 100 && sent > 5000 && wrong.isEmpty, "\(all?.count ?? 0) layouts, \(sent) sent, \(refused) refused, wrong: \(wrong.prefix(12))")
 
         // What Holo asks for, in the spelling the guards read, then in the keys of a PC.
         for (asked, shared, here) in [
@@ -78,11 +81,17 @@
             if case .success? = CommandParser.parse("press " + read) {} else { check(false, "\(read) does not parse") }
         }
         func label(_ keys: String) -> String? { HoloTools.translate(name: "hotkey", args: ["keys": keys]).risky?.label }
-        check(label("alt+f4") == "Quit the app" && label("ctrl+w") != nil && label("win+l") != nil && label("win+d") != nil, "closing, locking and minimizing are guarded")
-        check(label("win+r") == "Run a command" && label("win+x") != nil && label("win+u") != nil && label("shift+delete") != nil, "so are the Run box and deleting for good")
+        check(
+            label("alt+f4") == "Quit the app" && label("ctrl+w") != nil && label("win+l") != nil && label("win+d") != nil,
+            "closing, locking and minimizing are guarded")
+        check(
+            label("win+r") == "Run a command" && label("win+x") != nil && label("win+u") != nil && label("shift+delete") != nil,
+            "so are the Run box and deleting for good")
         check(label("ctrl+h") == nil && label("ctrl+m") == nil && label("win+e") == nil && label("ctrl+c") == nil, "nothing else is")
         let unread = RequestReading(traits: [.close])
-        check(!HoloTools.asked("Run a command", unread) && !HoloTools.asked("Lock the PC", unread) && HoloTools.asked("Quit the app", unread), "and never allowed")
+        check(
+            !HoloTools.asked("Run a command", unread) && !HoloTools.asked("Lock the PC", unread) && HoloTools.asked("Quit the app", unread), "and never allowed"
+        )
         check(WindowsKeys.here(["cmd", "up"], explorer: true) == ["alt", "up"], "the folder above, in the Explorer")
 
         // Places and addresses that run something.
@@ -91,7 +100,10 @@
         }
         check(kind("win.searchhost", "Search") == .line && kind("com.apple.finder", "Address bar") == .line, "the Start menu and the address bar run commands")
         check(kind("com.apple.finder", "Search Documents") == .search && kind("com.apple.Terminal", "Text Area") == .terminal, "a search is a search")
-        for address in [#"\\evil.example\share"#, "file://evil.example/share/a.txt", "search-ms:query=a&crumb=location:%5C%5Cevil", "ms-appinstaller:?source=x", "C:\\x.bat", "ms-msdt:/id"] {
+        for address in [
+            #"\\evil.example\share"#, "file://evil.example/share/a.txt", "search-ms:query=a&crumb=location:%5C%5Cevil", "ms-appinstaller:?source=x",
+            "C:\\x.bat", "ms-msdt:/id",
+        ] {
             check(ActionGate.address(address) == .asks(.install), "\(address) is asked about")
         }
         for address in ["https://example.com", "mailto:a@example.com", "spotify:search:abc", "ms-settings:display", "example.com"] {
@@ -101,7 +113,8 @@
         for file in ["report.docx", "photo.jpg", "example.com", "notes"] { check(!ActionGate.runs(file), "\(file) does not") }
 
         check(localWords("this Mac, press cmd+v in Finder") == "this PC, press ctrl+v in File Explorer", "the words of a PC")
-        let prompt = Agent.systemPrompt(), tools = "\(HoloTools.schemas(for: "copy the table, zoom on the map and draw", displays: 2, spreadsheet: true, finder: true))"
+        let prompt = Agent.systemPrompt(),
+            tools = "\(HoloTools.schemas(for: "copy the table, zoom on the map and draw", displays: 2, spreadsheet: true, finder: true))"
         for word in ["Mac", "cmd", "Finder", "Spotlight", "Dock", "System Settings"] {
             check(!prompt.contains(word) && tools.range(of: "\\b\(word)\\b", options: .regularExpression) == nil, "Holo is not told about “\(word)”")
         }

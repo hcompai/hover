@@ -3,7 +3,8 @@ import DiveKit
 
 /// Shows the whole task a link wrote, and who wrote it. Return does nothing: running it takes a click on Run.
 @MainActor enum LinkReview {
-    static func ask(_ task: LinkTask) -> Bool {
+    static func ask(_ task: LinkTask, _ answered: (Bool) -> Void) { answered(ask(task)) }
+    private static func ask(_ task: LinkTask) -> Bool {
         let alert = NSAlert()
         alert.messageText = "A link wrote this task"
         guard !task.tooLong else {

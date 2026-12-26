@@ -11,10 +11,10 @@ extension RECT {
     var cgRect: CGRect { CGRect(x: Int(left), y: Int(top), width: Int(right - left), height: Int(bottom - top)) }
 }
 
-private struct Monitor { let id: CGDirectDisplayID, handle: HMONITOR, frame: CGRect, main: Bool }
+struct Monitor { let id: CGDirectDisplayID, handle: HMONITOR, frame: CGRect, work: CGRect, main: Bool }
 
 /// Windows names a display by its device ("\\.\DISPLAY1"); the number in it stays the same while the display is plugged in.
-private func monitors() -> [Monitor] {
+func monitors() -> [Monitor] {
     final class Found { var all: [Monitor] = [] }
     let found = Found()
     _ = EnumDisplayMonitors(
@@ -27,7 +27,8 @@ private func monitors() -> [Monitor] {
             let list = Unmanaged<Found>.fromOpaque(raw).takeUnretainedValue()
             let name = withUnsafeBytes(of: info.szDevice) { String(decodingCString: $0.bindMemory(to: WCHAR.self).baseAddress!, as: UTF16.self) }
             let id = CGDirectDisplayID(name.drop { !$0.isNumber }) ?? CGDirectDisplayID(list.all.count + 1)
-            list.all.append(Monitor(id: id, handle: handle, frame: info.rcMonitor.cgRect, main: info.dwFlags & DWORD(MONITORINFOF_PRIMARY) != 0))
+            list.all.append(
+                Monitor(id: id, handle: handle, frame: info.rcMonitor.cgRect, work: info.rcWork.cgRect, main: info.dwFlags & DWORD(MONITORINFOF_PRIMARY) != 0))
             return true
         }, LPARAM(Int(bitPattern: Unmanaged.passUnretained(found).toOpaque())))
     return withExtendedLifetime(found) { found.all }
@@ -117,13 +118,15 @@ public enum DesktopWindow {
     static func isDesktop(_ hwnd: HWND) -> Bool { ["Progman", "WorkerW"].contains(className(hwnd)) }
 
     /// Front to back.
-    public static func onScreen() -> [HWND] {
+    public static func onScreen() -> [HWND] { all().filter { !IsIconic($0) } }
+    /// The minimized ones too.
+    static func all() -> [HWND] {
         final class Found { var all: [HWND] = [] }
         let found = Found()
         EnumWindows(
             { hwnd, context in
                 guard let hwnd, let raw = UnsafeRawPointer(bitPattern: Int(context)) else { return true }
-                if IsWindowVisible(hwnd), !IsIconic(hwnd), !DesktopWindow.cloaked(hwnd) {
+                if IsWindowVisible(hwnd), !DesktopWindow.cloaked(hwnd) {
                     Unmanaged<Found>.fromOpaque(raw).takeUnretainedValue().all.append(hwnd)
                 }
                 return true
@@ -140,6 +143,8 @@ public enum DesktopWindow {
     }
 
     static func alpha(_ hwnd: HWND) -> Double {
+        // All but clear, yet it takes the mouse: it counts as what Hover shows there.
+        if className(hwnd) == touchClass { return 1 }
         guard GetWindowLongW(hwnd, GWL_EXSTYLE) & LONG(WS_EX_LAYERED) != 0 else { return 1 }
         var value: BYTE = 255, flags: DWORD = 0
         guard GetLayeredWindowAttributes(hwnd, nil, &value, &flags), flags & DWORD(LWA_ALPHA) != 0 else { return 1 }
@@ -147,8 +152,8 @@ public enum DesktopWindow {
     }
 }
 
-/// This program's own windows, for the shared code that asks which ones let clicks through.
-public final class NSWindow {
+/// One of this program's own windows, for the shared code that asks which ones let clicks through.
+public struct OwnWindow {
     public let windowNumber: Int
     public let ignoresMouseEvents: Bool
     init(_ hwnd: HWND) {
@@ -156,11 +161,6 @@ public final class NSWindow {
         ignoresMouseEvents = GetWindowLongW(hwnd, GWL_EXSTYLE) & LONG(WS_EX_TRANSPARENT) != 0
     }
 }
-public final class NSApplication: Sendable {
-    public static let shared = NSApplication()
-    public var windows: [NSWindow] { DesktopWindow.onScreen().filter { DesktopWindow.owner($0) == getpid() }.map(NSWindow.init) }
-}
-public var NSApp: NSApplication? { .shared }
 
 public func CGWindowListCopyWindowInfo(_ options: CGWindowListOption, _ relative: CGWindowID) -> CFArray? {
     let windows =

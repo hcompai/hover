@@ -184,12 +184,9 @@ struct HoverMark: View {
     var size: CGFloat = 44
     /// Drawn around it, where it passes over something as dark as itself.
     var edge: Color?
-    private static let share: CGFloat = 0.66
+    private static let share = CursorLoop.share
     /// Where the corner of the tip is in the square, 0 to 1.
-    static let tip: UnitPoint = {
-        let box = Mark(share).box
-        return UnitPoint(x: (1 - box.width) / 2, y: (1 - box.height) / 2)
-    }()
+    static let tip = UnitPoint(x: CursorLoop.tip.x, y: CursorLoop.tip.y)
     var body: some View {
         Canvas { ctx, s in
             let mark = Mark(s.width * Self.share)

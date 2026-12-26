@@ -26,15 +26,16 @@ let package = Package(
     let system = [
         "ole32", "oleaut32", "uiautomationcore", "user32", "dwmapi", "version", "shlwapi", "shell32", "advapi32", "winhttp", "ws2_32", "gdi32", "windowscodecs",
         "windowsapp", "avrt", "crypt32", "mf", "mfplat", "mfreadwrite", "mfuuid", "msdmo", "dmoguids", "wmcodecdspuuid", "sapi", "strmiids", "oleacc",
-        "userenv", "elscore",
+        "userenv", "elscore", "d2d1", "d3d11", "dcomp", "dwrite", "shcore", "dxguid", "dxgi", "imm32", "comctl32", "comdlg32",
     ]
     let apple = [
         "AppKit", "ApplicationServices", "AudioToolbox", "AVFAudio", "AVFoundation", "CoreAudio", "CoreGraphics", "CoreImage", "CoreMedia", "CoreML",
-        "CoreVideo", "Darwin", "ImageIO", "JavaScriptCore", "NaturalLanguage", "Network", "os", "ScreenCaptureKit", "Security",
+        "CoreText", "CoreVideo", "Darwin", "ImageIO", "JavaScriptCore", "NaturalLanguage", "Network", "os", "QuartzCore", "ScreenCaptureKit", "Security",
+        "simd", "SwiftUI",
         "UniformTypeIdentifiers", "VideoToolbox", "Vision",
     ]
     let v5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
-    package.products = [.library(name: "DiveKit", targets: ["DiveKit"])]
+    package.products = [.library(name: "DiveKit", targets: ["DiveKit"]), .executable(name: "Hover", targets: ["Hover"])]
     package.targets =
         [
             .target(name: "Carbon", path: "Sources/Windows/Carbon"),
@@ -49,6 +50,13 @@ let package = Package(
                 exclude: [
                     "Audio/ParakeetCoreML.swift", "Audio/ParakeetFiles.swift", "Audio/SileroVAD.swift", "Audio/SmartTurn.swift", "Audio/VoiceIO.swift",
                     "Input/AppScript.swift", "Model/MacSeal.swift", "Screen/Camera.swift",
+                ], swiftSettings: v5),
+            .executableTarget(
+                name: "Hover", dependencies: ["CryptoKit", "DiveKit", "HoverSandbox"],
+                exclude: [
+                    "LinkReview.swift", "MadeTools.swift", "MenuBarIcon.swift", "Setup/LegalPage.swift", "Setup/MenuPage.swift", "Setup/Permissions.swift",
+                    "Setup/SetupMotion.swift", "Setup/SetupTheme.swift", "Setup/SetupViews.swift", "Setup/SetupWindow.swift", "UninstallHover.swift",
+                    "Updater.swift", "WindowControls.swift", "main.swift",
                 ], swiftSettings: v5),
             .executableTarget(
                 name: "HoverSandbox", path: "Sources/Windows/HoverSandbox", exclude: ["quickjs"], cSettings: [.define("_CRT_SECURE_NO_WARNINGS")],

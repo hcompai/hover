@@ -377,3 +377,14 @@ extension ProgramIdentity {
         return known.filter { $0.value.0.caseInsensitiveCompare(id) == .orderedSame }.map(\.key).sorted()
     }
 }
+
+extension NSRunningApplication {
+    public enum ActivationPolicy: Sendable { case regular, accessory }
+    /// Regular: it has a window that Alt+Tab shows.
+    public var activationPolicy: ActivationPolicy {
+        DesktopWindow.all().contains { hwnd in
+            DesktopWindow.owner(hwnd) == processIdentifier && GetWindow(hwnd, UINT(GW_OWNER)) == nil
+                && GetWindowLongW(hwnd, GWL_EXSTYLE) & LONG(WS_EX_TOOLWINDOW) == 0 && !DesktopWindow.title(hwnd).isEmpty && !DesktopWindow.isDesktop(hwnd)
+        } ? .regular : .accessory
+    }
+}

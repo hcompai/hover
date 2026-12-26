@@ -42,7 +42,7 @@ public enum Uninstall {
         #if os(Windows)
             hv_sandbox_forget()
         #endif
-        UserDefaults.standard.removePersistentDomain(forName: bundle)
+        Preferences.store.removePersistentDomain(forName: bundle)
         CFPreferencesAppSynchronize(bundle as CFString)
         return left
     }

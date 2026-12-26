@@ -34,6 +34,8 @@ import DiveKit
 
     static let height: CGFloat = 44, sphereSize: CGFloat = 36
     static let openWidth: CGFloat = 440, cardWidth: CGFloat = 380
+    /// The shortcut under the microphone. Ctrl+Win+H has no room there: the menu and Settings say it on Windows.
+    private static let showsMicKeys = localWords("⌃H").count < 4
     /// Along the first line once it is open: the middle of the microphone, the left edge of the field, and how much of it shows at first.
     private static let micX: CGFloat = 60, fieldX: CGFloat = 80, sliver: CGFloat = 40, pad: CGFloat = 8
     /// What the stop button takes from the field.
@@ -50,7 +52,7 @@ import DiveKit
     private let body = Grab()
     private let ball = SphereView(size: StatusOrb.sphereSize)
     private let mic = MicGlyph()
-    private let micKeys = NSTextField(labelWithString: "⌃H")
+    private let micKeys = NSTextField(labelWithString: localWords("⌃H"))
     private let field = RequestField()
     private let stop = StopGlyph()
     private let history = History()
@@ -103,8 +105,7 @@ import DiveKit
 
         settle()
         panel.orderFrontRegardless()
-        link = root.displayLink(target: self, selector: #selector(frame))
-        link?.add(to: .main, forMode: .common)
+        link = FrameLink(root) { [weak self] in self?.frame($0) }
         let center = NotificationCenter.default
         // Another resolution, a display unplugged, the Dock moved or resized: back to its place on what is left.
         center.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -145,7 +146,7 @@ import DiveKit
     /// The words in the capsule (nil: the sphere alone). `hold` clears them after that many seconds.
     func say(_ text: String?, detail more: String? = nil, quiet: Bool = false, hold: Double? = nil) {
         noticeTimer?.cancel(); noticeTimer = nil
-        said = text.flatMap { $0.isEmpty ? nil : Said(text: Phrases.shown($0), detail: more.map { Phrases.shown($0) } ?? "", quiet: quiet) }
+        said = text.flatMap { $0.isEmpty ? nil : Said(text: localWords(Phrases.shown($0)), detail: more.map { localWords(Phrases.shown($0)) } ?? "", quiet: quiet) }
         wake()
         guard let hold else { return }
         let work = DispatchWorkItem { [weak self] in
@@ -332,8 +333,7 @@ import DiveKit
     /// The agent's pointer (Quartz coordinates) comes near: the orb gets out of its way (shrinks, and lets clicks through to
     /// the app under it), and comes back once the pointer has left.
     func agentPointer(at quartz: CGPoint) {
-        guard let primary = NSScreen.screens.first else { return }
-        let p = NSPoint(x: quartz.x, y: primary.frame.maxY - quartz.y)
+        let p = NSScreen.point(quartz)
         agentPoint = p
         guard dragStart == nil else { return }
         if ([bodyFrame] + drops.map(\.frame)).contains(where: { $0.insetBy(dx: -60, dy: -60).contains(local(p)) }) {
@@ -500,7 +500,7 @@ import DiveKit
         }
     }
     private let s = Springs()
-    private var link: CADisplayLink?
+    private var link: FrameLink?
     private var last: CFTimeInterval = 0
     /// Something moves, or may have to.
     private var awake = true
@@ -514,9 +514,9 @@ import DiveKit
         return CGRect(x: s.x.x, y: s.y.x + (opensUp ? Self.height - h : 0), width: max(Self.height - 2, s.w.x), height: h)
     }
 
-    @objc private func frame(_ link: CADisplayLink) {
-        let dt = last == 0 ? 1 / 60 : min(0.05, link.timestamp - last)
-        last = link.timestamp
+    private func frame(_ now: CFTimeInterval) {
+        let dt = last == 0 ? 1 / 60 : min(0.05, now - last)
+        last = now
         step(CGFloat(dt))
     }
 
@@ -547,8 +547,7 @@ import DiveKit
         if !Motion.still || !ball.sphere.isCalm { ball.tick(dt) }
         // At rest the sphere only breathes.
         let calm = !awake && !opened && state == .waiting && nearby == 0
-        let rate = calm ? CAFrameRateRange(minimum: 20, maximum: 30, preferred: 30) : .default
-        if link?.preferredFrameRateRange != rate { link?.preferredFrameRateRange = rate }
+        link?.rate = calm ? 30 : 120
     }
 
     /// True while something moves.
@@ -607,10 +606,10 @@ import DiveKit
 
         // The microphone leaves its badge for the room beside the sphere, with its shortcut under it.
         let way = ((s.w.x - Self.height) / (sliver - Self.height)).clamped(0, 1)
-        s.micX.to = opened ? Self.micX : 37; s.micY.to = opened ? 15.5 : 37
+        s.micX.to = opened ? Self.micX : 37; s.micY.to = !opened ? 37 : Self.showsMicKeys ? 15.5 : 22
         s.micSize.to = opened ? 0.94 + (onMicrophone ? 0.1 : 0) : 0.52
         s.disc.to = opened ? 0 : 1
-        s.keys.tune(opened ? 0.42 : 0.2, opened ? 0.74 : 1).to = opened && s.micX.x > 50 ? 1 : 0
+        s.keys.tune(opened ? 0.42 : 0.2, opened ? 0.74 : 1).to = Self.showsMicKeys && opened && s.micX.x > 50 ? 1 : 0
         s.field.tune(opened ? 0.34 : 0.17, 1).to = opened && way > 0.4 ? 1 : 0
         s.glow.to = onField && !wide ? 0.17 : 0.1
         s.words.to = says && s.w.x > 74 && s.micX.x < 45 && s.field.x < 0.15 ? 1 : 0

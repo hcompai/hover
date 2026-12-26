@@ -99,7 +99,8 @@
             ("the Mac's", "the PC's"), ("this Mac", "this PC"), ("The Mac", "The PC"), ("the Mac", "the PC"), ("another Mac", "another PC"),
             ("Le Mac", "Le PC"), ("ce Mac", "ce PC"), ("le Dock", "la barre des tâches"), ("the Dock", "the taskbar"),
             ("Control Center or System Settings", "Settings"), ("System Settings", "Settings"), ("Spotlight", "the Start menu"),
-            ("macOS", "Windows"), ("the Trash", "the Recycle Bin"), ("Finder", "File Explorer"), ("⌘⇧.", "Ctrl+Shift+."),
+            ("macOS", "Windows"), ("the Trash", "the Recycle Bin"), ("Finder", "File Explorer"), ("⌘⇧.", "Ctrl+Shift+."), ("⌃⌘H", "Ctrl+Win+J"),
+            ("⌃H", "Ctrl+Win+H"), ("Stopped from the Dock", "Stopped from the menu"),
         ]
         static func here(_ text: String) -> String {
             var out = text
@@ -119,7 +120,7 @@
 #endif
 
 /// A text of Hover's own, in the words of the computer it runs on.
-func localWords(_ text: String) -> String {
+public func localWords(_ text: String) -> String {
     #if os(Windows)
         return WindowsWords.here(text)
     #else

@@ -100,10 +100,87 @@ public func rename(_ old: String, _ new: String) -> Int32 {
 }
 public func getpid() -> pid_t { pid_t(GetCurrentProcessId()) }
 
-@discardableResult public func CFPreferencesAppSynchronize(_ name: CFString) -> Bool { UserDefaults.standard.synchronize() }
+@discardableResult public func CFPreferencesAppSynchronize(_ name: CFString) -> Bool {
+    SettingsFile.current?.synchronize() ?? UserDefaults.standard.synchronize()
+}
 
 @discardableResult public func setenv(_ name: String, _ value: String, _ overwrite: Int32) -> Int32 {
     if overwrite == 0, ProcessInfo.processInfo.environment[name] != nil { return 0 }
     return _putenv_s(name, value)
 }
 @discardableResult public func unsetenv(_ name: String) -> Int32 { _putenv_s(name, "") }
+
+/// The settings, in a file of Hover's own: Foundation keeps them in memory on Windows and never writes them. Each change is
+/// written soon after, whole and in one step, so that what is on the disk is always a complete set.
+public final class SettingsFile: UserDefaults, @unchecked Sendable {
+    /// Nil until the app opens it: the tests keep nothing.
+    nonisolated(unsafe) public private(set) static var current: SettingsFile?
+    public static func open(_ file: URL) { current = SettingsFile(file) }
+
+    private let file: URL
+    private let lock = NSLock(), writing = DispatchQueue(label: "hover.settings")
+    private var values: [String: Any] = [:], waiting = false, erased = false
+
+    public init(_ file: URL) {
+        self.file = file
+        super.init(suiteName: nil)!
+        guard let data = try? Data(contentsOf: file) else { return }
+        if let found = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] {
+            values = found
+        } else {
+            // Not ours to throw away: kept beside, and the settings start again.
+            let aside = file.appendingPathExtension("bad")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.moveItem(at: file, to: aside)
+        }
+    }
+
+    public override func object(forKey key: String) -> Any? { lock.withLock { values[key] } }
+    public override func set(_ value: Any?, forKey key: String) {
+        guard let value else { return removeObject(forKey: key) }
+        change { $0[key] = value }
+    }
+    public override func set(_ value: Bool, forKey key: String) { set(value as Any?, forKey: key) }
+    public override func set(_ value: Int, forKey key: String) { set(value as Any?, forKey: key) }
+    public override func set(_ value: Double, forKey key: String) { set(value as Any?, forKey: key) }
+    public override func removeObject(forKey key: String) { change { $0[key] = nil } }
+    public override func dictionaryRepresentation() -> [String: Any] { lock.withLock { values } }
+    public override func bool(forKey key: String) -> Bool { object(forKey: key) as? Bool ?? (object(forKey: key) as? NSNumber)?.boolValue ?? false }
+    public override func integer(forKey key: String) -> Int { object(forKey: key) as? Int ?? (object(forKey: key) as? NSNumber)?.intValue ?? 0 }
+    public override func double(forKey key: String) -> Double { object(forKey: key) as? Double ?? (object(forKey: key) as? NSNumber)?.doubleValue ?? 0 }
+    public override func string(forKey key: String) -> String? { object(forKey: key) as? String }
+    public override func array(forKey key: String) -> [Any]? { object(forKey: key) as? [Any] }
+    public override func stringArray(forKey key: String) -> [String]? { object(forKey: key) as? [String] }
+    public override func dictionary(forKey key: String) -> [String: Any]? { object(forKey: key) as? [String: Any] }
+    public override func data(forKey key: String) -> Data? { object(forKey: key) as? Data }
+
+    private func change(_ body: (inout [String: Any]) -> Void) {
+        let write = lock.withLock {
+            body(&values)
+            defer { waiting = true }
+            return !waiting
+        }
+        if write { writing.asyncAfter(deadline: .now() + 0.1) { [self] in save() } }
+    }
+    @discardableResult private func save() -> Bool {
+        let (now, gone) = lock.withLock {
+            waiting = false; return (values, erased)
+        }
+        if gone { return true }
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try PropertyListSerialization.data(fromPropertyList: now, format: .xml, options: 0).write(to: file, options: .atomic)
+            return true
+        } catch {
+            NSLog("Hover: the settings could not be written: \(error)")
+            return false
+        }
+    }
+    /// Written now, before the program ends.
+    @discardableResult public override func synchronize() -> Bool { writing.sync { save() } }
+    /// Nothing is written any more: Hover is being removed.
+    public override func removePersistentDomain(forName name: String) {
+        lock.withLock { (values, erased) = ([:], true) }
+        try? FileManager.default.removeItem(at: file)
+    }
+}

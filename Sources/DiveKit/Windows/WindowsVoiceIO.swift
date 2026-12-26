@@ -30,7 +30,7 @@
         public private(set) var muted = false
         public private(set) var echoCancellationActive = false
 
-        static func wantsEchoCancellation(_ defaults: UserDefaults = .standard) -> Bool {
+        static func wantsEchoCancellation(_ defaults: UserDefaults = Preferences.store) -> Bool {
             defaults.object(forKey: "voiceProcessing") == nil || defaults.bool(forKey: "voiceProcessing")
         }
 

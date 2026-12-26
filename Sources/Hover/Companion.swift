@@ -16,7 +16,7 @@ import DiveKit
     private var marks = false
     private var actionText = ""
     private var letGo: DispatchWorkItem?
-    private var link: CADisplayLink?
+    private var link: FrameLink?
     private var last: CFTimeInterval = 0
 
     /// Without a move for this long, the agent has let go of the mouse.
@@ -69,9 +69,8 @@ import DiveKit
     }
 
     private func show(at quartz: CGPoint, arrow: Bool) {
-        guard let primary = NSScreen.screens.first else { return }
         letGo?.cancel(); letGo = nil
-        tip = NSPoint(x: quartz.x, y: primary.frame.maxY - quartz.y)
+        tip = NSScreen.point(quartz)
         guard let screen = NSScreen.screens.first(where: { NSMouseInRect(tip, $0.frame, false) }) ?? NSScreen.main else { return }
         let moved = panel.frame != screen.frame
         if moved { panel.setFrame(screen.frame, display: false) }
@@ -81,19 +80,18 @@ import DiveKit
         guard link == nil else { return }
         panel.orderFrontRegardless()
         last = 0
-        link = hand.displayLink(target: self, selector: #selector(frame))
-        link?.add(to: .main, forMode: .common)
+        link = FrameLink(hand) { [weak self] in self?.frame($0) }
     }
 
-    @objc private func frame(_ link: CADisplayLink) {
-        let dt = last == 0 ? 1 / 60 : min(0.05, link.timestamp - last)
-        last = link.timestamp
+    private func frame(_ now: CFTimeInterval) {
+        let dt = last == 0 ? 1 / 60 : min(0.05, now - last)
+        last = now
         CATransaction.begin(); CATransaction.setDisableActions(true)
         let gone = hand.tick(CGFloat(dt))
         CATransaction.commit()
         guard gone, !shown else { return }
-        link.invalidate()
-        self.link = nil
+        link?.invalidate()
+        link = nil
         panel.orderOut(nil)
     }
 
@@ -292,25 +290,27 @@ private final class OverlayPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Hides the system arrow while the agent drives, so only the agent's pointer shows.
-/// Needs the "SetsCursorInBackground" connection property.
-enum SystemCursor {
-    @_silgen_name("_CGSDefaultConnection") private static func defaultConnection() -> Int32
-    @_silgen_name("CGSSetConnectionProperty")
-    private static func setProperty(_ cid: Int32, _ target: Int32, _ key: CFString, _ value: CFTypeRef) -> Int32
-    private static var enabled = false
-    private static var isHidden = false
-    static var hidden: Bool {
-        get { isHidden }
-        set {
-            guard newValue != isHidden else { return }
-            if !enabled {
-                let cid = defaultConnection()
-                _ = setProperty(cid, cid, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
-                enabled = true
+#if os(macOS)
+    /// Hides the system arrow while the agent drives, so only the agent's pointer shows.
+    /// Needs the "SetsCursorInBackground" connection property.
+    enum SystemCursor {
+        @_silgen_name("_CGSDefaultConnection") private static func defaultConnection() -> Int32
+        @_silgen_name("CGSSetConnectionProperty")
+        private static func setProperty(_ cid: Int32, _ target: Int32, _ key: CFString, _ value: CFTypeRef) -> Int32
+        private static var enabled = false
+        private static var isHidden = false
+        static var hidden: Bool {
+            get { isHidden }
+            set {
+                guard newValue != isHidden else { return }
+                if !enabled {
+                    let cid = defaultConnection()
+                    _ = setProperty(cid, cid, "SetsCursorInBackground" as CFString, kCFBooleanTrue)
+                    enabled = true
+                }
+                isHidden = newValue
+                if newValue { CGDisplayHideCursor(CGMainDisplayID()) } else { CGDisplayShowCursor(CGMainDisplayID()) }
             }
-            isHidden = newValue
-            if newValue { CGDisplayHideCursor(CGMainDisplayID()) } else { CGDisplayShowCursor(CGMainDisplayID()) }
         }
     }
-}
+#endif

@@ -4,7 +4,13 @@ import Foundation
 /// there, typed, in one place. Each property reads the store when it is accessed. A property is optional when no
 /// default is set here: callers use different defaults, or ask whether the user set it.
 public enum Preferences {
-    static var store: UserDefaults { .standard }
+    static var store: UserDefaults {
+        #if os(Windows)
+            SettingsFile.current ?? .standard
+        #else
+            .standard
+        #endif
+    }
 
     // MARK: Holo models and routing
 

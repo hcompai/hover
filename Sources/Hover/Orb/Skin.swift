@@ -1,5 +1,7 @@
 import AppKit
-import SwiftUI
+#if os(macOS)
+    import SwiftUI
+#endif
 
 /// The outlines of what Hover shows. Coordinates grow downwards.
 enum Outline {
@@ -51,7 +53,7 @@ enum Outline {
 }
 
 /// The one material: the orb, its drops and what joins them are a single shape, with one edge and one shadow. It is Liquid
-/// Glass under a coat of Ink that keeps white text readable over a white page, and plain Ink before macOS 26.
+/// Glass under a coat of Ink that keeps white text readable over a white page, and plain Ink before macOS 26 and on Windows.
 final class Skin: NSView {
     /// Room for the shadow around the shape.
     static let shadow: CGFloat = 32
@@ -65,14 +67,7 @@ final class Skin: NSView {
         super.init(frame: frame)
         wantsLayer = true
         appearance = NSAppearance(named: .darkAqua)
-        if #available(macOS 26.0, *) {
-            let form = GlassForm(), view = NSHostingView(rootView: GlassPane(form: form))
-            view.sizingOptions = []
-            addSubview(view)
-            glass = view
-            pour = { form.path = $0 }
-            coat.fillColor = H.ink.withAlphaComponent(0.78).cgColor
-        } else {
+        if !pourGlass() {
             coat.fillColor = H.body.cgColor
             shadows = [(Float(0.26), CGFloat(8), CGFloat(5)), (0.25, 1, 1)].map { opacity, radius, drop in
                 let layer = CAShapeLayer()
@@ -96,6 +91,22 @@ final class Skin: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
     private var parts: [CAShapeLayer] { shadows + [coat, edge, glow] }
 
+    /// False where there is none.
+    private func pourGlass() -> Bool {
+        #if os(macOS)
+            guard #available(macOS 26.0, *) else { return false }
+            let form = GlassForm(), view = NSHostingView(rootView: GlassPane(form: form))
+            view.sizingOptions = []
+            addSubview(view)
+            glass = view
+            pour = { form.path = $0 }
+            coat.fillColor = H.ink.withAlphaComponent(0.78).cgColor
+            return true
+        #else
+            return false
+        #endif
+    }
+
     /// `lit`: how much of the Iris edge the orb shows, 0…1.
     func show(_ shape: CGPath, orb: CGPath, lit: CGFloat) {
         for part in shadows { part.path = shape; part.shadowPath = shape }
@@ -117,19 +128,21 @@ final class Skin: NSView {
     }
 }
 
-@available(macOS 26.0, *) @Observable private final class GlassForm {
-    var path: CGPath = CGMutablePath()
-}
-
-@available(macOS 26.0, *) private struct GlassPane: View {
-    let form: GlassForm
-
-    private struct Form: Shape {
-        let path: CGPath
-        func path(in rect: CGRect) -> Path { Path(path) }
+#if os(macOS)
+    @available(macOS 26.0, *) @Observable private final class GlassForm {
+        var path: CGPath = CGMutablePath()
     }
-    var body: some View {
-        // No tint: it would flatten what shows through.
-        SwiftUI.Color.clear.glassEffect(.regular, in: Form(path: form.path))
+
+    @available(macOS 26.0, *) private struct GlassPane: View {
+        let form: GlassForm
+
+        private struct Form: Shape {
+            let path: CGPath
+            func path(in rect: CGRect) -> Path { Path(path) }
+        }
+        var body: some View {
+            // No tint: it would flatten what shows through.
+            SwiftUI.Color.clear.glassEffect(.regular, in: Form(path: form.path))
+        }
     }
-}
+#endif

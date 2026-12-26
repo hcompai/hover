@@ -1,6 +1,7 @@
 module CHoverWin {
   header "audio.h"
   header "ax.h"
+  header "canvas.h"
   header "desk.h"
   header "http.h"
   header "image.h"

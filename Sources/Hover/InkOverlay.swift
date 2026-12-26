@@ -1,12 +1,6 @@
 import AppKit
 import DiveKit
 
-/// Quartz global (top-left origin) → AppKit global (bottom-left origin).
-@MainActor private func appKit(_ p: CGPoint) -> CGPoint {
-    let h = NSScreen.screens.first?.frame.height ?? 0
-    return CGPoint(x: p.x, y: h - p.y)
-}
-
 /// Ink: drawings for the user only. One click-through panel per screen.
 /// Hover's screenshots exclude its own windows, so the model never sees them.
 @MainActor final class InkOverlay {
@@ -69,8 +63,16 @@ private final class InkView: NSView {
     var origin: CGPoint = .zero
     var items: [(InkEvent.Shape, NSColor)] = []
 
+    /// How many of the agent's units make a point here: Windows counts pixels.
+    private var unit: CGFloat {
+        #if os(Windows)
+            window?.backingScaleFactor ?? 1
+        #else
+            1
+        #endif
+    }
     private func local(_ p: CGPoint) -> CGPoint {
-        let g = MainActor.assumeIsolated { appKit(p) }
+        let g = NSScreen.point(p)
         return CGPoint(x: g.x - origin.x, y: g.y - origin.y)
     }
 
@@ -80,10 +82,10 @@ private final class InkView: NSView {
             path.lineWidth = 3; path.lineCapStyle = .round; path.lineJoinStyle = .round
             switch shape {
             case .rect(let r):
-                let a = local(CGPoint(x: r.minX, y: r.maxY))
-                path.appendRoundedRect(CGRect(x: a.x, y: a.y, width: r.width, height: r.height), xRadius: 8, yRadius: 8)
-            case .circle(let c, let radius):
-                let p = local(c)
+                let a = local(CGPoint(x: r.minX, y: r.maxY)), b = local(CGPoint(x: r.maxX, y: r.minY))
+                path.appendRoundedRect(CGRect(x: a.x, y: a.y, width: b.x - a.x, height: b.y - a.y), xRadius: 8, yRadius: 8)
+            case .circle(let c, let r):
+                let p = local(c), radius = r / unit
                 path.appendOval(in: CGRect(x: p.x - radius, y: p.y - radius, width: radius * 2, height: radius * 2))
             case .line(let a, let b):
                 path.move(to: local(a)); path.line(to: local(b))

@@ -5,22 +5,6 @@ import SwiftUI
 // Magic UI's Dot Pattern and Border Beam, React Bits' Click Spark, Magic UI's Blur Fade.
 // Transforms and opacity only, the house ease, and one moving thing per screen.
 
-/// The house ease (cubic-bezier .23, 1, .32, 1) as a function of 0…1.
-func houseEase(_ x: Double) -> Double {
-    let t = min(1, max(0, x))
-    // Solve the bezier's x(s) = t by Newton steps, then return y(s).
-    let p1x = 0.23, p1y = 1.0, p2x = 0.32, p2y = 1.0
-    func bez(_ s: Double, _ a: Double, _ b: Double) -> Double { 3 * a * s * (1 - s) * (1 - s) + 3 * b * s * s * (1 - s) + s * s * s }
-    var s = t
-    for _ in 0..<6 {
-        let x = bez(s, p1x, p2x) - t
-        let dx = 3 * p1x * (1 - s) * (1 - s) + 6 * (p2x - p1x) * s * (1 - s) + 3 * (1 - p2x) * s * s
-        if abs(dx) < 1e-6 { break }
-        s = min(1, max(0, s - x / dx))
-    }
-    return bez(s, p1y, p2y)
-}
-
 /// A faint dot grid that fades towards the edges (Magic UI's Dot Pattern; the H charter's grid).
 struct DotGrid: View {
     @Environment(\.palette) private var p
@@ -93,13 +77,12 @@ struct AgentCursor: View {
     let target: CGRect
     /// For snapshots: a fixed moment of the loop instead of the clock.
     var fixedTime: Double?
-    static let period = 7.5
-    static let logo: CGFloat = 56, pointer: CGFloat = 30
+    private static let logo = CursorLoop.logo
 
     var body: some View {
         TimelineView(.animation) { timeline in
-            let t = fixedTime ?? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: Self.period)
-            let f = frame(at: t)
+            let t = fixedTime ?? timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: CursorLoop.period)
+            let f = CursorLoop(home: home, target: target).frame(at: t)
             ZStack(alignment: .topLeading) {
                 Spark(progress: f.spark).position(f.press)
                 // Drawn at logo size and scaled about its tip, so the tip sits exactly on the point.
@@ -110,39 +93,6 @@ struct AgentCursor: View {
             }
         }
         .allowsHitTesting(false)
-    }
-
-    struct Frame { var tip: CGPoint; var size: CGFloat; var tilt: Double; var spark: Double; var press: CGPoint }
-
-    func frame(at t: Double) -> Frame {
-        // The tip's resting place: the logo's own tip inside its 56-pt box.
-        let rest = CGPoint(x: home.minX + Self.logo * HoverMark.tip.x, y: home.minY + Self.logo * HoverMark.tip.y)
-        let press = CGPoint(x: target.maxX - 24, y: target.midY + 3)
-        func hover(_ t: Double) -> CGPoint {
-            CGPoint(x: rest.x + 3 * sin(t * 1.7), y: rest.y + 4 * sin(t * 2.1 + 0.6))
-        }
-        // The curves of Hover's real pointer, wider: the way back follows from the way there.
-        let there = PointerPath(from: hover(3.2), to: press, bow: 0.4)
-        let back = PointerPath(from: press, to: hover(5.9), heading: there.heading, bow: 0.4)
-        let idleTilt = { (t: Double) in 2.5 * sin(t * 1.3) }
-        switch t {
-        case ..<3.2:
-            return Frame(tip: hover(t), size: Self.logo, tilt: idleTilt(t), spark: 0, press: press)
-        case ..<4.2:
-            let k = PointerPath.ease(t - 3.2)
-            let size = Self.logo + (Self.pointer - Self.logo) * CGFloat(min(1, k * 1.6))
-            return Frame(tip: there.point(k), size: size, tilt: idleTilt(3.2) * (1 - k), spark: 0, press: press)
-        case ..<4.65:
-            let k = (t - 4.2) / 0.45
-            let size = Self.pointer * (1 - 0.14 * CGFloat(sin(min(1, k * 2) * .pi)))  // a press: down and back up
-            return Frame(tip: press, size: size, tilt: 0, spark: k, press: press)
-        case ..<5.9:
-            let k = PointerPath.ease((t - 4.65) / 1.25)
-            let size = Self.pointer + (Self.logo - Self.pointer) * CGFloat(k)
-            return Frame(tip: back.point(k), size: size, tilt: idleTilt(5.9) * k, spark: 0, press: press)
-        default:
-            return Frame(tip: hover(t), size: Self.logo, tilt: idleTilt(t), spark: 0, press: press)
-        }
     }
 }
 
