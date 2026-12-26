@@ -12,3 +12,8 @@ dist/
 __pycache__/
 *.py[cod]
 bench/e2e*/*.aiff
+
+# Fetched by scripts/windows/deps.ps1
+Sources/Windows/HoverSandbox/quickjs/
+Sources/Windows/CHoverWin/onnxruntime/
+.windows-deps/

@@ -98,6 +98,12 @@ public struct BackgroundTarget: Sendable, Equatable {
     static func press(_ keys: [String], to target: BackgroundTarget, count: Int = 1) async throws {
         let key = try KeyPress.resolve(
             keys, layouts: .now(keyboardType: source?.keyboardType ?? UInt32(LMGetKbdType())), browser: Browser.isBrowser(target.name))
+        #if os(Windows)
+            // Windows does not carry modifiers to a window that is not in front: Ctrl+S would type "s".
+            guard key.text != nil || key.flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate, .maskShift]) else {
+                throw InputError("Shortcuts do not reach \(target.name) in the background on Windows. Use its buttons and menus.")
+            }
+        #endif
         let window = target.windowNumber()
         for i in 0..<max(1, count) {
             try Task.checkCancellation()

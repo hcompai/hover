@@ -23,7 +23,7 @@ struct WindowsKey: Equatable {
     /// The layout of the window that gets the keys, not Hover's own.
     static var layout: HKL? { GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nil)) }
 
-    private static let fixed: [Int: (Int32, Bool)] = {
+    static let fixed: [Int: (Int32, Bool)] = {
         var m: [Int: (Int32, Bool)] = [
             kVK_Return: (VK_RETURN, false), kVK_Tab: (VK_TAB, false), kVK_Space: (VK_SPACE, false), kVK_Delete: (VK_BACK, false),
             kVK_ForwardDelete: (VK_DELETE, true), kVK_Escape: (VK_ESCAPE, false), kVK_Home: (VK_HOME, true), kVK_End: (VK_END, true),

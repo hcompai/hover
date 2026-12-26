@@ -18,6 +18,7 @@ public enum CGEventType: UInt32, Sendable {
     case null = 0, leftMouseDown = 1, leftMouseUp, rightMouseDown, rightMouseUp, mouseMoved, leftMouseDragged, rightMouseDragged
     case keyDown = 10, keyUp, flagsChanged
     case scrollWheel = 22, otherMouseDown = 25, otherMouseUp, otherMouseDragged
+    case gesture = 29, magnify, swipe, rotate = 18, smartMagnify = 32
     case tapDisabledByTimeout = 0xFFFF_FFFE, tapDisabledByUserInput = 0xFFFF_FFFF
 }
 
@@ -32,11 +33,17 @@ public struct CGEventField: Hashable, Sendable {
     public let rawValue: UInt32
     public init?(rawValue: UInt32) { self.rawValue = rawValue }
     private init(_ value: UInt32) { rawValue = value }
-    public static let mouseEventClickState = Self(1), eventSourceUserData = Self(42)
+    public static let mouseEventClickState = Self(1), mouseEventDeltaX = Self(4), mouseEventDeltaY = Self(5), eventSourceUserData = Self(42)
+    public static let scrollWheelEventPointDeltaAxis1 = Self(96), scrollWheelEventPointDeltaAxis2 = Self(97)
+    public static let scrollWheelEventIsContinuous = Self(88), scrollWheelEventScrollPhase = Self(99), scrollWheelEventMomentumPhase = Self(123)
 }
 
+/// Nanoseconds since the PC started.
+public typealias CGEventTimestamp = UInt64
+
 public final class CGEvent {
-    public let type: CGEventType
+    public var type: CGEventType
+    public var timestamp: CGEventTimestamp = 0
     public var flags: CGEventFlags = []
     public var location: CGPoint
     private var fields: [CGEventField: Int64] = [:]
@@ -47,6 +54,7 @@ public final class CGEvent {
         case wheel(down: Int32, right: Int32)
     }
     private let what: What
+    var key: CGKeyCode { if case .key(let code, _) = what { return code } else { return 0 } }
     private var text: [UniChar] = []
 
     private init(_ type: CGEventType, _ what: What, at location: CGPoint) { self.type = type; self.what = what; self.location = location }
@@ -86,6 +94,9 @@ public final class CGEvent {
         // A notch is 120 and scrolls three lines, about 100 pixels.
         let unit: Double = units == .line ? 120.0 / 3 : 120.0 / 100
         self.init(.scrollWheel, .wheel(down: Int32(Double(wheel1) * unit), right: Int32(Double(-wheel2) * unit)), at: Self.pointer)
+        fields[.scrollWheelEventIsContinuous] = units == .pixel ? 1 : 0
+        fields[.scrollWheelEventPointDeltaAxis1] = Int64(wheel1)
+        fields[.scrollWheelEventPointDeltaAxis2] = Int64(wheel2)
     }
 
     public func setIntegerValueField(_ field: CGEventField, value: Int64) { fields[field] = value }
@@ -137,5 +148,54 @@ public final class CGEvent {
         guard !inputs.isEmpty else { return }
         let sent = SendInput(UINT(inputs.count), &inputs, Int32(MemoryLayout<INPUT>.size))
         Self.refused = sent == UINT(inputs.count) ? 0 : Self.refused + 1
+    }
+}
+
+// MARK: to one program, without the real pointer or keyboard
+
+extension CGEvent {
+    /// Sent as messages to the window of `pid` that has the keyboard there, or that is under the point. False when there is none.
+    /// A program asks Windows, not the message, which modifiers are down: a shortcut would arrive as its bare letter, so none is sent.
+    @discardableResult public func postToPid(_ pid: pid_t) -> Bool {
+        let windows = DesktopWindow.onScreen().filter { DesktopWindow.owner($0) == pid && DesktopWindow.layer($0) == 0 }
+        guard let top = windows.first else { return false }
+        switch what {
+        case .none: return true
+        case .key(let code, let down):
+            var info = GUITHREADINFO()
+            info.cbSize = DWORD(MemoryLayout<GUITHREADINFO>.size)
+            guard GetGUIThreadInfo(GetWindowThreadProcessId(top, nil), &info), let field = info.hwndFocus else { return false }
+            if !text.isEmpty { return !down || text.allSatisfy { PostMessageW(field, UINT(WM_CHAR), WPARAM($0), 1) } }
+            guard flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate, .maskShift]), let k = WindowsKey(code) else { return false }
+            let about = 1 | LPARAM(k.scan) << 16 | (k.extended ? 1 << 24 : 0) | (down ? 0 : 0xC000_0000)
+            return PostMessageW(field, UINT(down ? WM_KEYDOWN : WM_KEYUP), WPARAM(k.vk), about)
+        case .mouse, .wheel:
+            guard let root = windows.first(where: { DesktopWindow.frame($0).contains(location) }) else { return false }
+            let at = POINT(x: LONG(location.x), y: LONG(location.y))
+            var window = root, p = at
+            while true {
+                p = at
+                ScreenToClient(window, &p)
+                guard let child = ChildWindowFromPointEx(window, p, UINT(CWP_SKIPINVISIBLE | CWP_SKIPDISABLED | CWP_SKIPTRANSPARENT)), child != window
+                else { break }
+                window = child
+            }
+            func pack(_ x: LONG, _ y: LONG) -> LPARAM {
+                LPARAM(Int32(bitPattern: UInt32(truncatingIfNeeded: y) << 16 | UInt32(truncatingIfNeeded: x) & 0xffff))
+            }
+            if case .wheel(let down, let right) = what {
+                func turn(_ message: Int32, _ by: Int32) -> Bool {
+                    by == 0 || PostMessageW(window, UINT(message), WPARAM(UInt32(truncatingIfNeeded: by) << 16), pack(at.x, at.y))
+                }
+                return turn(WM_MOUSEWHEEL, down) && turn(WM_MOUSEHWHEEL, right)
+            }
+            guard flags.isDisjoint(with: [.maskCommand, .maskControl, .maskAlternate, .maskShift]) else { return false }
+            let twice = getIntegerValueField(.mouseEventClickState) == 2
+            switch type {
+            case .leftMouseDown: return PostMessageW(window, UINT(twice ? WM_LBUTTONDBLCLK : WM_LBUTTONDOWN), WPARAM(MK_LBUTTON), pack(p.x, p.y))
+            case .leftMouseUp: return PostMessageW(window, UINT(WM_LBUTTONUP), 0, pack(p.x, p.y))
+            default: return false
+            }
+        }
     }
 }

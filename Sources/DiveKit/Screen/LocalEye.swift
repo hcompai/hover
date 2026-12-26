@@ -117,7 +117,7 @@ final class LocalEye {
         (look.columns, look.rows) = (Self.mesh, Self.mesh)
         look.taken = (0..<Self.mesh).map { r in
             String(
-                (0..<Self.mesh).map { c in
+                (0..<Self.mesh).map { c -> Character in
                     let x = (c * 2 + 1) * w / (Self.mesh * 2), y = (r * 2 + 1) * h / (Self.mesh * 2)
                     return empty.contains(cells[y * w + x]) ? "." : "x"
                 })

@@ -163,7 +163,7 @@ struct BackgroundRequest {
         case .web: url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Safari")
         case .app(let name): url = AppLauncher.resolveExact(name)
         }
-        guard let url, let id = Bundle(url: url)?.bundleIdentifier,
+        guard let url, let id = AppLauncher.identifier(url),
             id != Bundle.main.bundleIdentifier, !BackgroundTarget.chromium.contains(id)
         else {
             throw InputError("That app is unavailable in the background. For web tasks, try Safari.")

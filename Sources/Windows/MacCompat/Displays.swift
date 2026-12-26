@@ -57,6 +57,9 @@ public func CGDisplayBounds(_ id: CGDirectDisplayID) -> CGRect { monitors().firs
 // MARK: windows
 
 public let kCGNullWindowID: CGWindowID = 0
+public enum CGWindowLevelKey { case popUpMenuWindow, normalWindow }
+public func CGWindowLevelForKey(_ key: CGWindowLevelKey) -> Int32 { key == .popUpMenuWindow ? 101 : 0 }
+
 public let kCGWindowOwnerPID = "kCGWindowOwnerPID", kCGWindowNumber = "kCGWindowNumber", kCGWindowLayer = "kCGWindowLayer"
 public let kCGWindowBounds = "kCGWindowBounds", kCGWindowAlpha = "kCGWindowAlpha", kCGWindowOwnerName = "kCGWindowOwnerName"
 public let kCGWindowName = "kCGWindowName"
@@ -143,6 +146,21 @@ public enum DesktopWindow {
         return Double(value) / 255
     }
 }
+
+/// This program's own windows, for the shared code that asks which ones let clicks through.
+public final class NSWindow {
+    public let windowNumber: Int
+    public let ignoresMouseEvents: Bool
+    init(_ hwnd: HWND) {
+        windowNumber = Int(DesktopWindow.id(hwnd))
+        ignoresMouseEvents = GetWindowLongW(hwnd, GWL_EXSTYLE) & LONG(WS_EX_TRANSPARENT) != 0
+    }
+}
+public final class NSApplication: Sendable {
+    public static let shared = NSApplication()
+    public var windows: [NSWindow] { DesktopWindow.onScreen().filter { DesktopWindow.owner($0) == getpid() }.map(NSWindow.init) }
+}
+public var NSApp: NSApplication? { .shared }
 
 public func CGWindowListCopyWindowInfo(_ options: CGWindowListOption, _ relative: CGWindowID) -> CFArray? {
     let windows =

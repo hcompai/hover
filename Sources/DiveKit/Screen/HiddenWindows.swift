@@ -225,10 +225,14 @@ enum HiddenWindows {
 
     /// The window server's number of an Accessibility window. No public call gives it; without it, browsers stay hidden.
     private static func id(of window: AXUIElement) -> CGWindowID? {
-        typealias Call = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow") else { return nil }
-        var id = CGWindowID(0)
-        return unsafeBitCast(symbol, to: Call.self)(window, &id) == .success && id != 0 ? id : nil
+        #if os(Windows)
+            return AXWindowID(window)
+        #else
+            typealias Call = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError
+            guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "_AXUIElementGetWindow") else { return nil }
+            var id = CGWindowID(0)
+            return unsafeBitCast(symbol, to: Call.self)(window, &id) == .success && id != 0 ? id : nil
+        #endif
     }
 
     // MARK: private windows

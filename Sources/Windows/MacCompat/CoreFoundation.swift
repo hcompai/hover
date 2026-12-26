@@ -20,6 +20,7 @@ public let noErr: OSStatus = 0
 public struct CFRange: Equatable, Sendable {
     public var location: Int, length: Int
     public init(location: Int, length: Int) { self.location = location; self.length = length }
+    public init() { (location, length) = (0, 0) }
 }
 
 /// A type the shared code compares by identity through `CFEqual`.

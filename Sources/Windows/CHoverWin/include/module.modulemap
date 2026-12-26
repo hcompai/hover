@@ -1,6 +1,11 @@
 module CHoverWin {
+  header "audio.h"
   header "ax.h"
+  header "desk.h"
   header "http.h"
   header "image.h"
+  header "neural.h"
+  header "office.h"
+  header "sandbox.h"
   export *
 }

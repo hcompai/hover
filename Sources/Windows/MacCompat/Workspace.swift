@@ -292,6 +292,10 @@ public final class NSWorkspace: @unchecked Sendable {
 
     public struct OpenError: Error, LocalizedError { public var errorDescription: String? { "Windows could not open the app." } }
 
+    /// What the shared code knows a program by, from its path.
+    public static func identifier(ofProgram path: String) -> String { ProgramIdentity.of(path).id }
+    public static func name(ofProgram path: String) -> String { ProgramIdentity.of(path).name }
+
     @discardableResult public func openApplication(at url: URL, configuration: OpenConfiguration) async throws -> NSRunningApplication {
         let target = url.isFileURL ? url.path : url.absoluteString
         let id = ProgramIdentity.of(target).id

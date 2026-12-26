@@ -52,6 +52,14 @@ public final class CGImage: @unchecked Sendable {
         return CGImage(store)
     }
 
+    /// From pixels given back by Windows, copied.
+    public static func bgra(_ pixels: UnsafePointer<UInt8>, width: Int, height: Int) -> CGImage {
+        let store = PixelStore(width: width, height: height)
+        store.base.update(from: pixels, count: store.stride * height)
+        return CGImage(store)
+    }
+    public func scaled(toWidth width: Int) -> CGImage { CGImage(copied(width: width, height: max(1, height * width / self.width))) }
+
     enum Format: Int32 { case jpeg, png, tiff }
     func encode(_ format: Format, quality: Double = 0.8) -> Data? {
         let whole = width == store.width && height == store.height ? store : copied()

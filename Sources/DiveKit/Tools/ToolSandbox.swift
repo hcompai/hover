@@ -1,6 +1,8 @@
-import Darwin
 import Foundation
-import JavaScriptCore
+#if !os(Windows)
+    import Darwin
+    import JavaScriptCore
+#endif
 
 /// Runs JavaScript that Holo wrote. It is the only place where something a model says is run as code, so it runs in a process of its
 /// own that gives up every right first: no file, no network, no other program, no environment. All it can do is compute, and ask
@@ -21,6 +23,7 @@ public enum ToolSandbox {
         var message = 4 << 20
     }
 
+#if !os(Windows)
     // MARK: the process that runs the code
 
     /// First thing in `main`: this process may have been started to run a tool. Never comes back if so.
@@ -93,6 +96,7 @@ public enum ToolSandbox {
     private static func write(_ line: String) {
         FileHandle.standardOutput.write(Data((line + "\n").utf8))
     }
+#endif
 
     static func object(_ line: String) -> [String: Any]? {
         (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any]
@@ -111,7 +115,7 @@ public enum ToolSandbox {
     public enum Reply { case value(Any), refused(String), stop(String) }
 
     /// The lines the process writes, read off this task.
-    private final class Lines: @unchecked Sendable {
+    final class Lines: @unchecked Sendable {
         private let lock = NSLock()
         private var buffer = Data(), lines: [String] = [], over = false
         let limit: Int
@@ -134,27 +138,9 @@ public enum ToolSandbox {
     @MainActor public static func run(
         _ code: String, args: [String: Any], limits: Limits = .init(), answer: @MainActor (String, [String: Any]) async -> Reply
     ) async throws -> Any {
-        let process = Process(), stdin = Pipe(), stdout = Pipe()
-        guard let program = Bundle.main.executableURL else { throw InputError("Tools cannot run here.") }
-        process.executableURL = program
-        process.arguments = [flag]
-        process.environment = [:]
-        process.currentDirectoryURL = URL(fileURLWithPath: "/")
-        process.standardInput = stdin
-        process.standardOutput = stdout
-        process.standardError = FileHandle.nullDevice
         let lines = Lines(limit: limits.message)
-        stdout.fileHandleForReading.readabilityHandler = { handle in
-            let data = handle.availableData
-            if data.isEmpty { handle.readabilityHandler = nil } else { lines.add(data) }
-        }
-        // A tool that is gone must not take Hover with it when its answer is written.
-        _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
-        do { try process.run() } catch { throw InputError("Tools cannot run here.") }
-        defer {
-            stdout.fileHandleForReading.readabilityHandler = nil
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-        }
+        guard let process = ToolProcess(limits, lines) else { throw InputError("Tools cannot run here.") }
+        defer { process.end() }
         let started = ContinuousClock.now
         func next() async throws -> String {
             let since = ContinuousClock.now
@@ -170,14 +156,13 @@ public enum ToolSandbox {
                 if ContinuousClock.now - since > .seconds(limits.compute) {
                     throw InputError("Stopped: the code ran \(Int(limits.compute)) s without finishing. Look for a loop that does not end.")
                 }
-                if footprint(process.processIdentifier) > limits.memory { throw InputError("Stopped: the code used too much memory.") }
+                if process.memory > limits.memory { throw InputError("Stopped: the code used too much memory.") }
                 try await Task.sleep(for: .milliseconds(4))
             }
         }
         func send(_ line: String) async {
-            let handle = stdin.fileHandleForWriting
             // Off this task: a long line fills the pipe.
-            await Task.detached { try? handle.write(contentsOf: Data((line + "\n").utf8)) }.value
+            await Task.detached { process.write(Data((line + "\n").utf8)) }.value
         }
         guard try await next() == ready else { throw InputError("Tools cannot run here.") }
         await send(json(["code": code, "args": json(args)]))
@@ -209,12 +194,46 @@ public enum ToolSandbox {
             return message["ok"] ?? NSNull()
         }
     }
-
-    private static func footprint(_ pid: pid_t) -> UInt64 {
-        var usage = rusage_info_v2()
-        let read = withUnsafeMutablePointer(to: &usage) {
-            $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(pid, RUSAGE_INFO_V2, $0) }
-        }
-        return read == 0 ? usage.ri_phys_footprint : 0
-    }
 }
+
+#if !os(Windows)
+    /// Hover itself, started again to run one tool.
+    private final class ToolProcess: @unchecked Sendable {
+        private let process = Process(), stdin = Pipe(), stdout = Pipe()
+
+        init?(_ limits: ToolSandbox.Limits, _ lines: ToolSandbox.Lines) {
+            guard let program = Bundle.main.executableURL else { return nil }
+            process.executableURL = program
+            process.arguments = [ToolSandbox.flag]
+            process.environment = [:]
+            process.currentDirectoryURL = URL(fileURLWithPath: "/")
+            process.standardInput = stdin
+            process.standardOutput = stdout
+            process.standardError = FileHandle.nullDevice
+            stdout.fileHandleForReading.readabilityHandler = { handle in
+                let data = handle.availableData
+                if data.isEmpty { handle.readabilityHandler = nil } else { lines.add(data) }
+            }
+            // A tool that is gone must not take Hover with it when its answer is written.
+            _ = fcntl(stdin.fileHandleForWriting.fileDescriptor, F_SETNOSIGPIPE, 1)
+            do { try process.run() } catch {
+                end()
+                return nil
+            }
+        }
+
+        var isRunning: Bool { process.isRunning }
+        func write(_ data: Data) { try? stdin.fileHandleForWriting.write(contentsOf: data) }
+        func end() {
+            stdout.fileHandleForReading.readabilityHandler = nil
+            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+        }
+        var memory: UInt64 {
+            var usage = rusage_info_v2()
+            let read = withUnsafeMutablePointer(to: &usage) {
+                $0.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(process.processIdentifier, RUSAGE_INFO_V2, $0) }
+            }
+            return read == 0 ? usage.ri_phys_footprint : 0
+        }
+    }
+#endif

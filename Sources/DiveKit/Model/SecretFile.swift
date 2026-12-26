@@ -56,6 +56,10 @@ struct SecretFile: Sendable {
         do {
             try fm.createDirectory(at: folder, withIntermediateDirectories: true)
             try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+            #if os(Windows)
+                // Windows ignores the permissions above. What is made in the folder gets its access list.
+                guard keepPrivate(folder) else { return false }
+            #endif
             var local = URLResourceValues()
             local.isExcludedFromBackup = true
             try? folder.setResourceValues(local)

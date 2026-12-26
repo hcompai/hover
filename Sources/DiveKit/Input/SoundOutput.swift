@@ -76,47 +76,49 @@ extension SoundOutput {
     }
 }
 
-/// The output chosen in System Settings, through CoreAudio. It needs no permission.
-struct DefaultSoundOutput: SoundOutput {
-    private let device: AudioObjectID
+#if !os(Windows)
+    /// The output chosen in System Settings, through CoreAudio. It needs no permission.
+    struct DefaultSoundOutput: SoundOutput {
+        private let device: AudioObjectID
 
-    /// Nil when the Mac has no sound output.
-    init?() {
-        let system = AudioObjectID(kAudioObjectSystemObject)
-        guard let id = Self.read(kAudioHardwarePropertyDefaultOutputDevice, of: system, scope: kAudioObjectPropertyScopeGlobal, as: AudioObjectID(0)), id != 0
-        else { return nil }
-        device = id
+        /// Nil when the Mac has no sound output.
+        init?() {
+            let system = AudioObjectID(kAudioObjectSystemObject)
+            guard let id = Self.read(kAudioHardwarePropertyDefaultOutputDevice, of: system, scope: kAudioObjectPropertyScopeGlobal, as: AudioObjectID(0)), id != 0
+            else { return nil }
+            device = id
+        }
+
+        /// The level of the menu bar's slider, whatever the channels of the device.
+        private static let volume = kAudioHardwareServiceDeviceProperty_VirtualMainVolume
+
+        var level: Int? { settable(Self.volume, as: Float32(0)).map { Int(($0 * 100).rounded()) } }
+        var muted: Bool? { settable(kAudioDevicePropertyMute, as: UInt32(0)).map { $0 != 0 } }
+        func set(level: Int) { write(Self.volume, Float32(level) / 100) }
+        func set(muted: Bool) { write(kAudioDevicePropertyMute, UInt32(muted ? 1 : 0)) }
+
+        private static func address(_ property: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope) -> AudioObjectPropertyAddress {
+            AudioObjectPropertyAddress(mSelector: property, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+        }
+
+        private static func read<T: BitwiseCopyable>(
+            _ property: AudioObjectPropertySelector, of object: AudioObjectID, scope: AudioObjectPropertyScope, as start: T
+        ) -> T? {
+            var address = address(property, scope), value = start, size = UInt32(MemoryLayout<T>.size)
+            return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr ? value : nil
+        }
+
+        /// The value of a property the Mac can change; nil for one it can only read.
+        private func settable<T: BitwiseCopyable>(_ property: AudioObjectPropertySelector, as start: T) -> T? {
+            var address = Self.address(property, kAudioDevicePropertyScopeOutput), can = DarwinBoolean(false)
+            guard AudioObjectHasProperty(device, &address), AudioObjectIsPropertySettable(device, &address, &can) == noErr, can.boolValue else { return nil }
+            return Self.read(property, of: device, scope: kAudioDevicePropertyScopeOutput, as: start)
+        }
+
+        /// What it did is read back by `apply`.
+        private func write<T: BitwiseCopyable>(_ property: AudioObjectPropertySelector, _ value: T) {
+            var address = Self.address(property, kAudioDevicePropertyScopeOutput), value = value
+            AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<T>.size), &value)
+        }
     }
-
-    /// The level of the menu bar's slider, whatever the channels of the device.
-    private static let volume = kAudioHardwareServiceDeviceProperty_VirtualMainVolume
-
-    var level: Int? { settable(Self.volume, as: Float32(0)).map { Int(($0 * 100).rounded()) } }
-    var muted: Bool? { settable(kAudioDevicePropertyMute, as: UInt32(0)).map { $0 != 0 } }
-    func set(level: Int) { write(Self.volume, Float32(level) / 100) }
-    func set(muted: Bool) { write(kAudioDevicePropertyMute, UInt32(muted ? 1 : 0)) }
-
-    private static func address(_ property: AudioObjectPropertySelector, _ scope: AudioObjectPropertyScope) -> AudioObjectPropertyAddress {
-        AudioObjectPropertyAddress(mSelector: property, mScope: scope, mElement: kAudioObjectPropertyElementMain)
-    }
-
-    private static func read<T: BitwiseCopyable>(
-        _ property: AudioObjectPropertySelector, of object: AudioObjectID, scope: AudioObjectPropertyScope, as start: T
-    ) -> T? {
-        var address = address(property, scope), value = start, size = UInt32(MemoryLayout<T>.size)
-        return AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr ? value : nil
-    }
-
-    /// The value of a property the Mac can change; nil for one it can only read.
-    private func settable<T: BitwiseCopyable>(_ property: AudioObjectPropertySelector, as start: T) -> T? {
-        var address = Self.address(property, kAudioDevicePropertyScopeOutput), can = DarwinBoolean(false)
-        guard AudioObjectHasProperty(device, &address), AudioObjectIsPropertySettable(device, &address, &can) == noErr, can.boolValue else { return nil }
-        return Self.read(property, of: device, scope: kAudioDevicePropertyScopeOutput, as: start)
-    }
-
-    /// What it did is read back by `apply`.
-    private func write<T: BitwiseCopyable>(_ property: AudioObjectPropertySelector, _ value: T) {
-        var address = Self.address(property, kAudioDevicePropertyScopeOutput), value = value
-        AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<T>.size), &value)
-    }
-}
+#endif

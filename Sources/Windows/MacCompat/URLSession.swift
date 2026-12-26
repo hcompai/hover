@@ -214,7 +214,7 @@ final class Wire: @unchecked Sendable {
         let path = (parts.percentEncodedPath.isEmpty ? "/" : parts.percentEncodedPath) + (parts.percentEncodedQuery.map { "?" + $0 } ?? "")
         let lines = headers.map { "\($0.key): \($0.value)" }.joined(separator: "\r\n")
         let body = webSocket ? Data() : request.httpBody ?? Data()
-        let context = Unmanaged.passRetained(Context(url, sink))
+        let context = Swift.Unmanaged.passRetained(Context(url, sink))
         raw = host.withCString(encodedAs: UTF16.self) { host in
             path.withCString(encodedAs: UTF16.self) { path in
                 (request.httpMethod ?? "GET").withCString(encodedAs: UTF16.self) { method in
@@ -240,7 +240,7 @@ final class Wire: @unchecked Sendable {
 
     private static let event: HVHttpCallback = { raw, event, data, a, b in
         guard let raw else { return }
-        let context = Unmanaged<Context>.fromOpaque(raw)
+        let context = Swift.Unmanaged<Context>.fromOpaque(raw)
         let x = context.takeUnretainedValue()
         switch HVHttpEvent(event) {
         case HV_HTTP_HEAD:

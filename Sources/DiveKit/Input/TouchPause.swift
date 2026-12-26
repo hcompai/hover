@@ -106,46 +106,48 @@ import AppKit
     static let notDone = "Not done: the user took the mouse or keyboard. Look at the new screen before acting again."
 }
 
-/// Fingers that land on the trackpad, moving or not. macOS sends a gesture event for touches, and `NSEvent.allTouches` reads them
-/// on an event tap that only listens: public API, with the Accessibility access Hover already has.
-@MainActor final class FingerTap {
-    private let landed: () -> Void
-    private var tap: CFMachPort?
-    private var source: CFRunLoopSource?
+#if !os(Windows)
+    /// Fingers that land on the trackpad, moving or not. macOS sends a gesture event for touches, and `NSEvent.allTouches` reads them
+    /// on an event tap that only listens: public API, with the Accessibility access Hover already has.
+    @MainActor final class FingerTap {
+        private let landed: () -> Void
+        private var tap: CFMachPort?
+        private var source: CFRunLoopSource?
 
-    /// Nil when macOS refuses the tap.
-    init?(landed: @escaping () -> Void) {
-        self.landed = landed
-        let tap = CGEvent.tapCreate(
-            tap: .cghidEventTap, place: .headInsertEventTap, options: .listenOnly,
-            eventsOfInterest: NSEvent.EventTypeMask.gesture.rawValue,
-            callback: { _, type, event, me in
-                if let me { MainActor.assumeIsolated { Unmanaged<FingerTap>.fromOpaque(me).takeUnretainedValue().received(type, event) } }
-                return Unmanaged.passUnretained(event)
-            }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-        guard let tap else { return nil }
-        self.tap = tap
-        source = CFMachPortCreateRunLoopSource(nil, tap, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-    }
+        /// Nil when macOS refuses the tap.
+        init?(landed: @escaping () -> Void) {
+            self.landed = landed
+            let tap = CGEvent.tapCreate(
+                tap: .cghidEventTap, place: .headInsertEventTap, options: .listenOnly,
+                eventsOfInterest: NSEvent.EventTypeMask.gesture.rawValue,
+                callback: { _, type, event, me in
+                    if let me { MainActor.assumeIsolated { Unmanaged<FingerTap>.fromOpaque(me).takeUnretainedValue().received(type, event) } }
+                    return Unmanaged.passUnretained(event)
+                }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+            guard let tap else { return nil }
+            self.tap = tap
+            source = CFMachPortCreateRunLoopSource(nil, tap, 0)
+            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        }
 
-    private func received(_ type: CGEventType, _ event: CGEvent) {
-        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-        } else if let touches = NSEvent(cgEvent: event)?.allTouches(), Self.lands(touches.map { ($0.phase, $0.isResting) }) {
-            landed()
+        private func received(_ type: CGEventType, _ event: CGEvent) {
+            if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            } else if let touches = NSEvent(cgEvent: event)?.allTouches(), Self.lands(touches.map { ($0.phase, $0.isResting) }) {
+                landed()
+            }
+        }
+
+        /// A finger that has just come down. One that macOS takes for a thumb or a palm at rest is not, nor one that was there before.
+        static func lands(_ touches: [(phase: NSTouch.Phase, resting: Bool)]) -> Bool {
+            touches.contains { $0.phase == .began && !$0.resting }
+        }
+
+        /// To call before letting it go: the tap keeps no reference to it.
+        func stop() {
+            if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+            if let tap { CFMachPortInvalidate(tap) }
+            source = nil; tap = nil
         }
     }
-
-    /// A finger that has just come down. One that macOS takes for a thumb or a palm at rest is not, nor one that was there before.
-    static func lands(_ touches: [(phase: NSTouch.Phase, resting: Bool)]) -> Bool {
-        touches.contains { $0.phase == .began && !$0.resting }
-    }
-
-    /// To call before letting it go: the tap keeps no reference to it.
-    func stop() {
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-        if let tap { CFMachPortInvalidate(tap) }
-        source = nil; tap = nil
-    }
-}
+#endif

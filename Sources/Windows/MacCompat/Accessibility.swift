@@ -501,3 +501,20 @@ public func AXWindowID(_ element: AXUIElement) -> CGWindowID? {
     guard case .element(let e) = element.kind, case .success(let i) = ElementInfo.read(e), i.hwnd != 0 else { return nil }
     return CGWindowID(truncatingIfNeeded: i.hwnd)
 }
+
+@discardableResult public func AXUIElementGetAttributeValueCount(_ element: AXUIElement, _ name: CFString, _ out: UnsafeMutablePointer<CFIndex>) -> AXError {
+    var value: CFTypeRef?
+    let error = AXUIElementCopyAttributeValue(element, name, &value)
+    guard error == .success else { return error }
+    out.pointee = (value as? [Any])?.count ?? 0
+    return .success
+}
+
+/// The keys go to a password field, or to a desktop of Windows' own (lock screen, UAC), where nothing may be typed for the user.
+public func IsSecureEventInputEnabled() -> Bool {
+    if CGSessionCopyCurrentDictionary()?["CGSSessionScreenIsLocked"] as? Bool ?? true { return true }
+    var focused: CFTypeRef?, subrole: CFTypeRef?
+    guard AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), kAXFocusedUIElementAttribute, &focused) == .success, let field = focused as? AXUIElement
+    else { return false }
+    return AXUIElementCopyAttributeValue(field, kAXSubroleAttribute, &subrole) == .success && subrole as? String == "AXSecureTextField"
+}

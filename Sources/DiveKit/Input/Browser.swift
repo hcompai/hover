@@ -15,10 +15,14 @@ public enum Browser {
     /// The default browser's display name, e.g. "Google Chrome".
     public static func defaultName() -> String? {
         guard let url = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!) else { return nil }
+        #if os(Windows)
+            return AppLauncher.displayName(url)
+        #else
         let bundle = Bundle(url: url)
         return (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
             ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
             ?? url.deletingPathExtension().lastPathComponent
+        #endif
     }
 
     @MainActor public static var frontmostIsBrowser: Bool {
@@ -28,7 +32,7 @@ public enum Browser {
     /// The browser in front, else the user's default one when it runs.
     @MainActor static func running() -> NSRunningApplication? {
         if frontmostIsBrowser { return NSWorkspace.shared.frontmostApplication }
-        guard let url = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!), let id = Bundle(url: url)?.bundleIdentifier
+        guard let url = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!), let id = AppLauncher.identifier(url)
         else { return nil }
         return NSRunningApplication.runningApplications(withBundleIdentifier: id).first
     }

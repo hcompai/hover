@@ -25,7 +25,8 @@ let package = Package(
     // Sources/Windows gives the shared code the Apple modules it imports, over Win32.
     let system = [
         "ole32", "oleaut32", "uiautomationcore", "user32", "dwmapi", "version", "shlwapi", "shell32", "advapi32", "winhttp", "ws2_32", "gdi32", "windowscodecs",
-        "windowsapp",
+        "windowsapp", "avrt", "crypt32", "mf", "mfplat", "mfreadwrite", "mfuuid", "msdmo", "dmoguids", "wmcodecdspuuid", "sapi", "strmiids", "oleacc",
+        "userenv",
     ]
     let apple = [
         "AppKit", "ApplicationServices", "AudioToolbox", "AVFAudio", "AVFoundation", "CoreAudio", "CoreGraphics", "CoreImage", "CoreMedia", "CoreML",
@@ -44,8 +45,15 @@ let package = Package(
             .target(
                 name: "CryptoKit", path: "Sources/Windows/Apple/CryptoKit", swiftSettings: v5, linkerSettings: [.linkedLibrary("bcrypt")]),
             .target(
-                name: "DiveKit", dependencies: ["Carbon", "CryptoKit"] + apple.map { .init(stringLiteral: $0) },
-                exclude: ["Model/MacSeal.swift"], swiftSettings: v5),
+                name: "DiveKit", dependencies: ["Carbon", "CHoverWin", "CryptoKit"] + apple.map { .init(stringLiteral: $0) },
+                exclude: [
+                    "Audio/ParakeetCoreML.swift", "Audio/ParakeetFiles.swift", "Audio/SileroVAD.swift", "Audio/SmartTurn.swift", "Audio/VoiceIO.swift",
+                    "Input/AppScript.swift", "Model/MacSeal.swift", "Screen/Camera.swift",
+                ], swiftSettings: v5),
+            .executableTarget(
+                name: "HoverSandbox", path: "Sources/Windows/HoverSandbox", exclude: ["quickjs"], cSettings: [.define("_CRT_SECURE_NO_WARNINGS")],
+                linkerSettings: [.linkedLibrary("ws2_32")]),
+            .executableTarget(name: "SelfTest", dependencies: ["DiveKit"], path: "Tests/SelfTest", swiftSettings: v5),
             .executableTarget(name: "CompatCheck", dependencies: ["CryptoKit", "MacCompat"], path: "Tests/Windows/CompatCheck", swiftSettings: v5),
         ] + apple.map { .target(name: $0, dependencies: ["MacCompat"], path: "Sources/Windows/Apple/" + $0, swiftSettings: v5) }
     package.cxxLanguageStandard = .cxx20

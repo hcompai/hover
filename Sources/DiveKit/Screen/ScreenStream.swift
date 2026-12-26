@@ -111,7 +111,7 @@ public final class ScreenStream: NSObject, SCStreamOutput, SCStreamDelegate, @un
             let info = attachments.first, let raw = info[.status] as? Int, SCFrameStatus(rawValue: raw) == .complete,
             let buffer = sampleBuffer.imageBuffer
         else { return }
-        let dirty = (info[.dirtyRects] as? [NSDictionary])?.compactMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
+        let dirty = (info[.dirtyRects] as? [[String: Any]])?.compactMap { CGRect(dictionaryRepresentation: $0 as CFDictionary) }
         receive(buffer, dirty: dirty)
     }
 

@@ -29,7 +29,11 @@ public final class TaskLog: @unchecked Sendable {
     /// HOVER_LOG_ROOT moves the logs elsewhere (benches keep their runs out of the field logs).
     public static var root: URL {
         if let custom = ProcessInfo.processInfo.environment["HOVER_LOG_ROOT"], !custom.isEmpty { return URL(fileURLWithPath: custom) }
-        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Hover")
+        #if os(Windows)
+            return .applicationSupportDirectory.appendingPathComponent("Hover/Logs")
+        #else
+            return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Hover")
+        #endif
     }
 
     /// Only these fields can reach the default log. Raw payloads belong in debug.

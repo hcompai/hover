@@ -6,6 +6,11 @@ public enum Uninstall {
     /// Everything Hover writes outside its bundle, settings aside. A preview build shares the folders named Hover and the
     /// voice model with the installed app: it leaves them.
     static func leftovers(home: URL, bundle: String) -> [URL] {
+        #if os(Windows)
+            // The installer removes the program itself.
+            let paths = ["AppData/Local/\(bundle)"] + (bundle.hasSuffix(".preview") ? [] : ["AppData/Local/Hover"])
+            return paths.map(home.appendingPathComponent)
+        #else
         var paths = [
             "Library/Application Support/\(bundle)", "Library/Caches/\(bundle)", "Library/HTTPStorages/\(bundle)",
             "Library/HTTPStorages/\(bundle).binarycookies", "Library/Saved Application State/\(bundle).savedState",
@@ -15,6 +20,7 @@ public enum Uninstall {
             paths += [".cache/parakeet", ".cache/parakeet.download"]
         }
         return paths.map(home.appendingPathComponent)
+        #endif
     }
 
     /// Returns what could not be deleted.
