@@ -535,16 +535,23 @@
     }
 
     extension Painter {
+        /// The last grid drawn, for the frames in which only the cursor moves.
+        private static var grid: (size: CGSize, dots: CGPath)?
         /// A faint grid that fades towards the edges.
         func dots(_ r: CGRect) {
             c.group(fadingFrom: CGPoint(x: r.midX, y: r.midY), inner: 40, outer: 360) {
-                let dots = CGMutablePath(), gap: CGFloat = 18
-                for y in stride(from: r.minY + gap / 2, to: r.maxY, by: gap) {
-                    for x in stride(from: r.minX + gap / 2, to: r.maxX, by: gap) { dots.addEllipse(in: CGRect(x: x, y: y, width: 1.6, height: 1.6)) }
+                if Self.grid?.size != r.size {
+                    let dots = CGMutablePath(), gap: CGFloat = 18
+                    for y in stride(from: gap / 2, to: r.height, by: gap) {
+                        for x in stride(from: gap / 2, to: r.width, by: gap) { dots.addEllipse(in: CGRect(x: x, y: y, width: 1.6, height: 1.6)) }
+                    }
+                    Self.grid = (r.size, dots)
                 }
+                c.saveGState()
+                defer { c.restoreGState() }
+                c.translateBy(x: r.minX, y: r.minY)
                 c.setFillColor(p.faint.withAlphaComponent(0.35).cgColor)
-                c.addPath(dots)
-                c.fillPath()
+                if let dots = Self.grid?.dots { c.addPath(dots); c.fillPath() }
             }
         }
         /// Hover's cursor, alive: it rests as the logo, then visits the button. It never clicks for real.
