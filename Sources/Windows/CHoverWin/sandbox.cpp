@@ -33,6 +33,16 @@ bool mayRun(PSID container, const wchar_t *program) {
   LocalFree(sd);
   return true;
 }
+
+/// The x64 Hover on an ARM PC: Windows translates its programs into new code as they run.
+bool translated() {
+#ifdef _M_X64
+  USHORT process = 0, machine = 0;
+  return IsWow64Process2(GetCurrentProcess(), &process, &machine) && machine == IMAGE_FILE_MACHINE_ARM64;
+#else
+  return false;
+#endif
+}
 }  // namespace
 
 hv_sandbox *hv_sandbox_start(const uint16_t *path, uint64_t memory) {
@@ -77,6 +87,7 @@ hv_sandbox *hv_sandbox_start(const uint16_t *path, uint64_t memory) {
                    PROCESS_CREATION_MITIGATION_POLICY_EXTENSION_POINT_DISABLE_ALWAYS_ON |
                    PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_NO_REMOTE_ALWAYS_ON |
                    PROCESS_CREATION_MITIGATION_POLICY_IMAGE_LOAD_PREFER_SYSTEM32_ALWAYS_ON;
+    if (translated()) shut &= ~PROCESS_CREATION_MITIGATION_POLICY_PROHIBIT_DYNAMIC_CODE_ALWAYS_ON;
     if (!UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES, &none, sizeof none, nullptr, nullptr) ||
         !UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles, sizeof handles, nullptr, nullptr) ||
         !UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_CHILD_PROCESS_POLICY, &noChild, sizeof noChild, nullptr, nullptr) ||

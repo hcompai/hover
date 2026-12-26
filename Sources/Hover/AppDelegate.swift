@@ -551,7 +551,7 @@ import DiveKit
             }
             if taskStartedAt != nil || stopped == nil {
                 record {
-                    $0.outcome = Phrases.shown(stopped ?? clean); $0.failed = stopped == nil; $0.now = nil
+                    $0.outcome = localWords(Phrases.shown(stopped ?? clean)); $0.failed = stopped == nil; $0.now = nil
                 }
             }
             let long = taskStartedAt.map { Date().timeIntervalSince($0) > 20 } ?? false

@@ -69,11 +69,17 @@ Push-Location $work
 Pop-Location
 if ($LASTEXITCODE) { throw 'the resources were not compiled' }
 
-$triple = if ($Arch -eq 'arm64') { 'aarch64-unknown-windows-msvc' } else { 'x86_64-unknown-windows-msvc' }
 $scratch = "$work\swift"
 # No console window, and libraries that Windows may place anywhere in memory.
 $link = "$work\Hover.res", '/MANIFEST:NO', '/SUBSYSTEM:WINDOWS', '/ENTRY:mainCRTStartup', '/DYNAMICBASE', '/HIGHENTROPYVA', '/NXCOMPAT'
-$flags = @('build', '-c', $Config, '--product', 'Hover', '--triple', $triple, '--scratch-path', $scratch) + ($link | ForEach-Object { '-Xlinker', $_ })
+$target = if ($Arch -eq 'arm64') { 'aarch64-unknown-windows-msvc' } else { 'x86_64-unknown-windows-msvc' }
+$flags = @('build', '-c', $Config, '--product', 'Hover', '--scratch-path', $scratch)
+if ($Arch -ne $machine) {
+    # For another kind of processor. The default build system takes the triple and builds for this one all the same.
+    $flags += '--build-system', 'native', '--triple', $target
+    $link += 'swiftCore.lib'
+}
+$flags += ($link | ForEach-Object { '-Xlinker', $_ })
 # The build does not see that only the version or the icon changed.
 if (Test-Path $scratch) { Get-ChildItem $scratch -Recurse -Include Hover.exe, HoverSandbox.exe | Remove-Item -Force }
 Push-Location $root
@@ -82,11 +88,19 @@ $failed = $LASTEXITCODE
 $bin = (& swift @flags --show-bin-path | Select-Object -Last 1)
 Pop-Location
 if ($failed) { throw 'the build failed' }
+$bytes = [IO.File]::ReadAllBytes("$bin\Hover.exe")
+$kind = [BitConverter]::ToUInt16($bytes, [BitConverter]::ToInt32($bytes, 60) + 4)
+if ($kind -ne $(if ($Arch -eq 'arm64') { 0xAA64 } else { 0x8664 })) { throw "Hover.exe is not for $Arch" }
 if ((Get-Item "$bin\Hover.exe").VersionInfo.FileVersion -ne $version) { throw "Hover.exe is not version $version" }
 
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory $out | Out-Null
-Copy-Item "$bin\Hover.exe", "$bin\HoverSandbox.exe" $out
+Copy-Item "$bin\Hover.exe" $out
+# The program that runs the tools may read its own file and nothing else in this folder: it holds all it needs.
+$source = "$root\Sources\Windows\HoverSandbox"
+& clang "--target=$target" -O2 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS "-I$source\include" "-I$source" "$source\main.c" "$source\quickjs.c" -o "$out\HoverSandbox.exe" `
+    -ladvapi32 -lws2_32 -Xlinker /SUBSYSTEM:CONSOLE -Xlinker /DYNAMICBASE -Xlinker /HIGHENTROPYVA -Xlinker /NXCOMPAT
+if ($LASTEXITCODE) { throw 'the program that runs the tools was not built' }
 Copy-Item "$root\.windows-deps\bin-$Arch\onnxruntime.dll" $out
 Copy-Item -Recurse "$root\Resources\Fonts", "$root\Resources\Legal", "$root\Resources\SileroVAD.mlmodelc", "$root\Resources\HoverIcon.png" $out
 New-Item -ItemType Directory "$out\Licenses" | Out-Null
@@ -101,7 +115,8 @@ $runtime = if ($Arch -eq $machine) { "$swift\Runtimes\$release\usr\bin" } else {
 $studio = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
 $dumpbin = Get-ChildItem "$studio\VC\Tools\MSVC\*\bin\Host$machine\$machine\dumpbin.exe" | Select-Object -Last 1
 $crt = Get-ChildItem "$studio\VC\Redist\MSVC\*\$Arch\Microsoft.VC*.CRT" | Select-Object -Last 1
-$left = [Collections.Queue]@("$out\Hover.exe", "$out\HoverSandbox.exe", "$out\onnxruntime.dll")
+if (& $dumpbin.FullName /nologo /dependents "$out\HoverSandbox.exe" | Where-Object { $_ -match '^\s+(swift|vcruntime|msvcp|api-ms-win-crt)' }) { throw 'HoverSandbox.exe needs a library it may not read' }
+$left = [Collections.Queue]@("$out\Hover.exe", "$out\onnxruntime.dll")
 while ($left.Count) {
     foreach ($line in & $dumpbin.FullName /nologo /dependents $left.Dequeue()) {
         $name = $line.Trim()

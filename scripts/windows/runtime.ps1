@@ -17,10 +17,14 @@ $cabinet = "$To\runtime.cab"
 Read-Table "SELECT ``Data`` FROM ``_Streams`` WHERE ``Name``='MergeModule.CABinet'" {
     param($record)
     $size = Invoke-Com $record 'DataSize' 'GetProperty' @(1)
-    $text = Invoke-Com $record 'ReadStream' 'InvokeMethod' @(1, $size, 1)
-    [IO.File]::WriteAllBytes($cabinet, [Text.Encoding]::GetEncoding(1252).GetBytes($text))
+    # Two bytes in each letter of the text it gives.
+    $letters = (Invoke-Com $record 'ReadStream' 'InvokeMethod' @(1, $size, 3)).ToCharArray()
+    $bytes = New-Object byte[] $size
+    [Buffer]::BlockCopy($letters, 0, $bytes, 0, [Math]::Min($size, 2 * $letters.Length))
+    [IO.File]::WriteAllBytes($cabinet, $bytes)
 }
 & expand.exe $cabinet '-F:*' "$To\raw" | Out-Null
+if ($LASTEXITCODE) { throw "$module could not be unpacked" }
 Read-Table 'SELECT `File`, `FileName` FROM `File`' {
     param($record)
     $file = Invoke-Com $record 'StringData' 'GetProperty' @(1); $name = (Invoke-Com $record 'StringData' 'GetProperty' @(2)).Split('|')[-1]

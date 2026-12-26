@@ -63,18 +63,27 @@ enum Quip {
         }
     }
 
-    /// "cmd+shift+t" → "⌘⇧T", "up" → "↑", "return" → "↩": shortcuts as people see them on keycaps.
+    /// "cmd+shift+t" → "⌘⇧T", "up" → "↑", "return" → "↩": shortcuts as people see them on keycaps, or "Ctrl+Shift+T" on Windows.
     static func keycaps(_ keys: String) -> String {
-        let symbols = [
-            "cmd": "⌘", "command": "⌘", "shift": "⇧", "alt": "⌥", "option": "⌥", "ctrl": "⌃", "control": "⌃",
-            "return": "↩", "enter": "↩", "escape": "⎋", "esc": "⎋", "tab": "⇥", "delete": "⌫", "backspace": "⌫",
-            "space": "Space", "up": "↑", "down": "↓", "left": "←", "right": "→", "pageup": "⇞", "pagedown": "⇟",
-        ]
+        #if os(Windows)
+            let between = "+"
+            let symbols = [
+                "cmd": "Ctrl", "command": "Ctrl", "control": "Ctrl", "option": "Alt", "win": "Win", "return": "Enter", "escape": "Esc", "delete": "Backspace",
+                "up": "↑", "down": "↓", "left": "←", "right": "→", "pageup": "PgUp", "pagedown": "PgDn",
+            ]
+        #else
+            let between = ""
+            let symbols = [
+                "cmd": "⌘", "command": "⌘", "shift": "⇧", "alt": "⌥", "option": "⌥", "ctrl": "⌃", "control": "⌃",
+                "return": "↩", "enter": "↩", "escape": "⎋", "esc": "⎋", "tab": "⇥", "delete": "⌫", "backspace": "⌫",
+                "space": "Space", "up": "↑", "down": "↓", "left": "←", "right": "→", "pageup": "⇞", "pagedown": "⇟",
+            ]
+        #endif
         return keys.components(separatedBy: ", ").map { combo in
             combo.split(separator: "+").map { part in
                 let k = part.lowercased().trimmingCharacters(in: .whitespaces)
                 return symbols[k] ?? (k.count == 1 ? k.uppercased() : k.capitalized)
-            }.joined()
+            }.joined(separator: between)
         }.joined(separator: " ")
     }
 }

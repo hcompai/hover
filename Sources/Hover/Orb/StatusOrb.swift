@@ -302,7 +302,7 @@ import DiveKit
     func result(_ kind: Kind, title: String, body: String, long: Bool) {
         if listed { return }
         card?.close()
-        let drop = hang(CardPage(kind, title: Phrases.shown(title), body: Phrases.shown(body)))
+        let drop = hang(CardPage(kind, title: Phrases.shown(title), body: localWords(Phrases.shown(body))))
         // A long task finished while the user looked elsewhere: the card waits for them.
         drop.life = long ? 60 : min(16, 6 + CGFloat(body.count) * 0.05)
         drop.onEnd = { [weak drop] in drop?.close() }
