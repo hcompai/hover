@@ -146,6 +146,47 @@ struct AgentCursor: View {
     }
 }
 
+/// The glass look (`glassLook`): the octopus rests where the logo was, and watches its arrow of glass go to the button and back.
+struct Welcomer: View {
+    let home: CGRect
+    let target: CGRect
+    /// For snapshots: a fixed moment of the loop instead of the clock.
+    var fixedTime: Double?
+    @State private var greeter = Greeter()
+    @State private var isRead = false
+    /// The size of the arrow's image, and where its tip is in it.
+    private static let arrow: CGFloat = 52, tip = UnitPoint(x: 0.18, y: 0.16)
+
+    var body: some View {
+        // The arrow floats beside the head.
+        let rest = CGRect(x: home.maxX - 6, y: home.minY + 14, width: AgentCursor.logo, height: AgentCursor.logo)
+        let path = AgentCursor(home: rest, target: target)
+        TimelineView(.animation) { timeline in
+            let now = fixedTime ?? timeline.date.timeIntervalSinceReferenceDate
+            let f = path.frame(at: now.truncatingRemainder(dividingBy: AgentCursor.period))
+            let gaze = SIMD2(Double(f.tip.x + 8 - home.midX), Double(home.midY - f.tip.y - 8)) / Double(home.width / 3.42)
+            ZStack(alignment: .topLeading) {
+                Spark(progress: f.spark).position(f.press)
+                if isRead {
+                    if let body = greeter.image(at: now, gaze: gaze) {
+                        Image(decorative: body, scale: 2).resizable().frame(width: home.width, height: home.height).position(x: home.midX, y: home.midY)
+                    }
+                    if let arrow = greeter.arrow(at: now) {
+                        Image(decorative: arrow, scale: 2).resizable().frame(width: Self.arrow, height: Self.arrow)
+                            .scaleEffect(0.72 + 0.28 * (f.size - AgentCursor.pointer) / (AgentCursor.logo - AgentCursor.pointer), anchor: Self.tip)
+                            .rotationEffect(.degrees(f.tilt), anchor: Self.tip)
+                            .position(x: f.tip.x + Self.arrow * (0.5 - Self.tip.x), y: f.tip.y + Self.arrow * (0.5 - Self.tip.y))
+                    }
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .task {
+            await greeter.read(); isRead = true
+        }
+    }
+}
+
 /// Eight short strokes thrown out from a click, fading as they go.
 struct Spark: View {
     @Environment(\.palette) private var p

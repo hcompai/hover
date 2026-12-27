@@ -17,8 +17,8 @@ import DiveKit
         item.menu = menu
     }
 
-    /// The app's mark, or the glass ball (`glassLook`).
-    func dress() { item.button?.image = Preferences.glassLook ? Self.ball() : Self.mark() }
+    /// The app's mark, or the octopus (`glassLook`).
+    func dress() { item.button?.image = Preferences.glassLook ? Self.octopus() : Self.mark() }
 
     func menuNeedsUpdate(_ menu: NSMenu) { menu.items = lines() }
 
@@ -37,14 +37,25 @@ import DiveKit
         return image
     }
 
-    /// The glass ball, its eyes left clear. A template image too.
-    private static func ball() -> NSImage {
+    /// The octopus, its eyes left clear. A template image too.
+    private static func octopus() -> NSImage {
         let image = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { bounds in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.translateBy(x: bounds.midX, y: bounds.midY)
-            context.addEllipse(in: CGRect(x: -7.5, y: -7.5, width: 15, height: 15))
-            for x in [-3.5, 1.1] { context.addEllipse(in: CGRect(x: x, y: -2.9, width: 2.4, height: 4.4)) }
-            context.fillPath(using: .evenOdd)
+            context.setLineCap(.round); context.setLineWidth(2.1)
+            for side in [-1.0, 1.0] {
+                // Two arms on each side, their tips curled up.
+                for (root, low, tip, high) in [(3.6, 6.6, 8.0, 4.6), (1.4, 3.2, 3.9, 6.4)] {
+                    context.move(to: CGPoint(x: side * root, y: 2.5))
+                    context.addCurve(
+                        to: CGPoint(x: side * tip, y: high), control1: CGPoint(x: side * root, y: 8.6), control2: CGPoint(x: side * low, y: 9))
+                }
+            }
+            context.strokePath()
+            context.addEllipse(in: CGRect(x: -6, y: -8, width: 12, height: 12))
+            context.fillPath()
+            context.setBlendMode(.clear)
+            for x in [-3.1, 1.0] { context.fillEllipse(in: CGRect(x: x, y: -3.7, width: 2.1, height: 3.8)) }
             return true
         }
         image.isTemplate = true

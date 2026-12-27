@@ -221,7 +221,7 @@ public enum Preferences {
 
     public static var agentPointer: String { store.string(forKey: "agentPointer") ?? "halo" }
 
-    /// Draw the orb and the menu bar icon as a ball of glass with two eyes, and point with an arrow of glass (also in the Hover menu)
+    /// Draw the orb and the menu bar icon as an octopus of glass, and point with an arrow of glass (also in the Hover menu)
     public static var glassLook: Bool {
         get { store.bool(forKey: "glassLook") }
         set { store.set(newValue, forKey: "glassLook") }

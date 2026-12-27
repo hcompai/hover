@@ -179,11 +179,12 @@ struct WelcomePage: View {
     let start: () -> Void
     /// Snapshots freeze the agent's pointer at a moment of its loop.
     nonisolated(unsafe) static var cursorTime: Double?
+    private let glass = Preferences.glassLook
     var body: some View {
         VStack(spacing: 16) {
-            Spacer(minLength: 40)
+            Spacer(minLength: glass ? 0 : 40)
             // The logo's place: the living cursor rests here between its visits to the button.
-            Color.clear.frame(width: 56, height: 56)
+            Color.clear.frame(width: glass ? 132 : 56, height: glass ? 132 : 56)
                 .anchorPreference(key: WelcomeAnchors.self, value: .bounds) { ["home": $0] }
             Text("Hover").font(SetupTheme.sans(34, .semibold)).foregroundStyle(p.ink).arrive(0.05)
             Text("Talk to your Mac. It listens, looks at your screen\nand does the clicking while you watch.")
@@ -203,7 +204,11 @@ struct WelcomePage: View {
         .overlayPreferenceValue(WelcomeAnchors.self) { anchors in
             GeometryReader { geo in
                 if let home = anchors["home"], let button = anchors["button"] {
-                    AgentCursor(home: geo[home], target: geo[button], fixedTime: Self.cursorTime).arrive(0)
+                    if glass {
+                        Welcomer(home: geo[home], target: geo[button], fixedTime: Self.cursorTime).arrive(0)
+                    } else {
+                        AgentCursor(home: geo[home], target: geo[button], fixedTime: Self.cursorTime).arrive(0)
+                    }
                 }
             }
         }
