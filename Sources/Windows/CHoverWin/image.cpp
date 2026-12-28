@@ -61,7 +61,7 @@ bool hv_image_decode(const uint8_t *data, int32_t size, int32_t side, uint8_t **
   }
   ComPtr<IWICFormatConverter> converter;
   if (FAILED(f->CreateFormatConverter(&converter)) ||
-      FAILED(converter->Initialize(source.Get(), GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)))
+      FAILED(converter->Initialize(source.Get(), GUID_WICPixelFormat32bppPBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)))
     return false;
   auto *out = (uint8_t *)malloc((size_t)w * h * 4);
   if (!out) return false;

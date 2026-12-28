@@ -8,7 +8,7 @@ extern "C" {
 // Pictures are BGRA, 4 bytes a pixel, the top row first. What is given back is freed with hv_image_free.
 
 void hv_image_free(void *data);
-/// `side`: the longest side wanted, 0 for the picture's own.
+/// Already multiplied by the opacity. `side`: the longest side wanted, 0 for the picture's own.
 bool hv_image_decode(const uint8_t *data, int32_t size, int32_t side, uint8_t **pixels, int32_t *width, int32_t *height);
 /// `format`: 0 JPEG, 1 PNG, 2 TIFF.
 bool hv_image_encode(const uint8_t *pixels, int32_t width, int32_t height, int32_t format, float quality, uint8_t **data, int32_t *size);

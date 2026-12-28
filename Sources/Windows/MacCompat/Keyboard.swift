@@ -20,8 +20,8 @@ struct WindowsKey: Equatable {
         scan = WORD(truncatingIfNeeded: MapVirtualKeyExW(UINT(vk), UINT(MAPVK_VK_TO_VSC), Self.layout))
     }
 
-    /// The layout of the window that gets the keys, not Hover's own.
-    static var layout: HKL? { GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nil)) }
+    /// The layout of the window that gets the keys, not Hover's own, unless there is no such window or it does not say.
+    static var layout: HKL? { GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nil)) ?? GetKeyboardLayout(0) }
 
     static let fixed: [Int: (Int32, Bool)] = {
         var m: [Int: (Int32, Bool)] = [
