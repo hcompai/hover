@@ -55,21 +55,30 @@ function Drag($label, $k, $rest) {
     Write-Output "[$label] after $(Where-Orb)"
     Shot "$label-3-after"
 }
-foreach ($pass in @(@('p100', 1.0), @('p150', 1.5))) {
-    if ($pass[0] -eq 'p150') {
-        try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "resolution: $_" }
-        Start-Sleep 2
-        Write-Output "scale set: $([U]::SystemParametersInfoW(0x9F, 2, [IntPtr]::Zero, 1))"; Start-Sleep 3
+function Settings {
+    # The orb is back at the top, in the middle.
+    @"
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>allowURLControl</key><true/><key>setup.done</key><true/>
+<key>terms</key><dict><key>version</key><string>$terms</string><key>date</key><date>2026-12-28T10:00:00Z</date></dict></dict></plist>
+"@ | Set-Content -Encoding utf8 "$home2\settings.plist"
+}
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { Write-Output "resolution: $_" }
+Start-Sleep 1
+Write-Output "scale set: $([U]::SystemParametersInfoW(0x9F, 2, [IntPtr]::Zero, 1))"; Start-Sleep 2
+foreach ($pass in 'seen', 'hidden') {
+    $env:HOVER_SEEN = if ($pass -eq 'seen') { '1' } else { $null }
+    Settings
+    $app = Start-Process $exe -PassThru
+    Start-Sleep 5
+    $all = Center (Where-Orb); $k = 1920 / 2 / ($all[0] + 22)
+    Write-Output "scale $k"
+    Drag "$pass-rest" $k 30
+    & $exe --link 'hover://preview' | Out-Null; Start-Sleep -Milliseconds 900
+    Drag "$pass-work" $k 300
+    if ($pass -eq 'seen') {
+        Start-Sleep 5; [U]::To(900, 700); & $exe --link 'hover://preview' | Out-Null
+        foreach ($t in 1..12) { Start-Sleep -Milliseconds 250; Shot "$pass-preview-$($t.ToString('00'))" }
     }
-    Write-Output "screen $([U]::GetSystemMetrics(0))x$([U]::GetSystemMetrics(1))"
-    $app = Start-Process $exe -PassThru -RedirectStandardError "$shots\$($pass[0])-err.txt"
-    Start-Sleep 6; Shot "$($pass[0])-0-start"
-    $k = $pass[1]
-    Drag "$($pass[0])-quick" $k 30
-    Drag "$($pass[0])-rested" $k 900
-    [U]::To(500, 500); Start-Sleep -Milliseconds 500
-    & $exe --link 'hover://preview' | Out-Null
-    foreach ($t in 1..14) { Start-Sleep -Milliseconds 300; Shot "$($pass[0])-preview-$($t.ToString('00'))" }
-    Write-Output "alive: $(!$app.HasExited)"
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 1
 }
