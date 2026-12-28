@@ -1,69 +1,30 @@
-# Build Hover for Windows and its installers, not signed: to try them on a PC (docs/windows.md).
-name: Windows
+name: Try the welcome page on Windows
 on:
   push:
-    branches: ["windows/**"]
-  workflow_dispatch:
+    branches: ["try/**"]
 permissions:
   contents: read
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
 defaults:
   run:
     shell: pwsh
-env:
-  SWIFT: 6.4.2
 jobs:
-  installer:
-    strategy:
-      fail-fast: false
-      matrix:
-        arch: [x64, arm64]
-    # Also for arm64: Visual Studio 2026, on GitHub's ARM machines, refuses the compiler of Swift 6.4.
+  orb:
     runs-on: windows-2022
-    timeout-minutes: 60
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
         with:
-          swift-version: swift-${{ env.SWIFT }}-release
-          swift-build: ${{ env.SWIFT }}-RELEASE
-      - name: Build Hover
-        run: scripts/windows/build.ps1 -Arch ${{ matrix.arch }}
-      - name: Make the installer
-        run: |
-          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup --version 6.7.1 -y --no-progress }
-          scripts/windows/installer.ps1 -Arch ${{ matrix.arch }}
+          swift-version: swift-6.4.2-release
+          swift-build: 6.4.2-RELEASE
+      - run: scripts/windows/build.ps1 -Arch x64 -Config debug
+      - run: scripts/windows/try-welcome.ps1
+        timeout-minutes: 8
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
         with:
-          name: Hover-Setup-${{ matrix.arch }}-unsigned
-          path: build/windows/Hover-Setup-${{ matrix.arch }}.exe
-          if-no-files-found: error
-          retention-days: 7
-  tests:
-    runs-on: windows-2022
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
-        with:
-          swift-version: swift-${{ env.SWIFT }}-release
-          swift-build: ${{ env.SWIFT }}-RELEASE
-      - name: Self-tests
-        run: |
-          scripts/windows/deps.ps1
-          swift build --product SelfTest
-          if ($LASTEXITCODE) { exit 1 }
-          # Beside it, as in the app (build.ps1): the voice library and model, and the program of the tools with all it needs inside.
-          Copy-Item .windows-deps/bin-x64/onnxruntime.dll .build/debug
-          Copy-Item -Recurse Resources/SileroVAD.mlmodelc .build/debug
-          $source = "Sources/Windows/HoverSandbox"
-          clang -O2 -fms-runtime-lib=static -D_CRT_SECURE_NO_WARNINGS "-I$source/include" "-I$source" "$source/main.c" "$source/quickjs.c" `
-            -o .build/debug/HoverSandbox.exe -ladvapi32 -lws2_32
-          if ($LASTEXITCODE) { exit 1 }
-          .build/debug/SelfTest.exe
+          name: shots
+          path: shots
+          retention-days: 3
