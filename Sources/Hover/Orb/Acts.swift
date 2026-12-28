@@ -11,13 +11,6 @@ import DiveKit
         let heads: [[Float]]
     }
 
-    /// On Windows the pointer stays the drawn arrow.
-    #if os(Windows)
-        nonisolated static let hasPointer = false
-    #else
-        nonisolated static let hasPointer = true
-    #endif
-
     private var sheets: [OrbAct: Sheet] = [:]
     private var reading: Set<OrbAct> = []
     private var order: [OrbAct] = []

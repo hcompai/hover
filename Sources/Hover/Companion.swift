@@ -170,10 +170,24 @@ private final class HandView: LayerView {
         if shows { dress() }
     }
 
+    #if os(Windows)
+        /// The outline of the arrow of glass, from its tip, y up.
+        private static let glassEdge: CGPath = {
+            let path = CGMutablePath(), side = H.Pointer.glass
+            path.addLines(between: [(0.18, 0.84), (0.83, 0.56), (0.55, 0.42), (0.46, 0.17)].map { CGPoint(x: ($0.0 - 0.18) * side, y: ($0.1 - 0.84) * side) })
+            path.closeSubpath()
+            return path
+        }()
+    #endif
+
     /// The drawn arrow stands in until the images are read.
     private func dress() {
-        let wanted = Preferences.glassLook && Acts.hasPointer
+        let wanted = Preferences.glassLook
         glass.isHidden = !wanted || light.isEmpty; drawn.isHidden = !glass.isHidden
+        #if os(Windows)
+            // There, only a path casts a shadow: a picture needs its outline.
+            arrow.shadowPath = glass.isHidden ? nil : Self.glassEdge
+        #endif
         guard wanted, light.isEmpty, !reading else { return }
         reading = true
         Task {
