@@ -80,7 +80,7 @@ type; it grows with what you write. While a task runs, a square at the end stops
 listening. Drag the orb anywhere: what hangs from it follows, and it opens upwards in the lower half of the
 screen.
 
-The orb says one thing at a time: nothing when Hover is off, “Listening”, “Working”, “Paused” while you use
+The orb says one thing at a time: nothing when Hover is off, a microphone on it when Hover listens, “Working”, “Paused” while you use
 the trackpad, the mouse or the keys, or “Waiting for you” when Hover has asked something; the question stays until you
 answer. With the microphone off, the text field opens again once the question is written: type your answer and press Return. If you have typed or clicked in another app since your request,
 the field leaves the keyboard there: click it or press ⌃⌘H to answer. After a typed request, that field is under the question

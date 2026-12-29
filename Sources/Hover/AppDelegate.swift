@@ -244,9 +244,10 @@ import DiveKit
         orb.say("The voice model is not ready yet", detail: "⌃⌘H to type", quiet: true, hold: 6)
     }
 
+    /// The microphone on the sphere says that Hover listens. Words come only after the setup, as an example.
     private func sayListening() {
-        let hint = showExample ? "try “open my calendar”" : "speak anytime"
-        orb.say("Listening · " + hint, detail: showExample ? "⌃H to stop" : nil, quiet: true)
+        guard showExample else { return orb.say(nil) }
+        orb.say("Try “open my calendar”", detail: "⌃H to stop", quiet: true)
     }
 
     // MARK: off, listening, working
@@ -280,7 +281,7 @@ import DiveKit
             orb.say(nil)
         case .listening:
             orb.state = .listening; orb.ink = .iris
-            if !orb.noticing { orb.say("Listening", detail: showExample ? "try “open my calendar”" : nil) }
+            if !orb.noticing { sayListening() }
         case .working:
             orb.state = .thinking; orb.ink = .iris
             if !orb.noticing { orb.say("Working") }

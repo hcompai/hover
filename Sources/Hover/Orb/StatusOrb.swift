@@ -4,8 +4,7 @@ import DiveKit
 /// The one place that says what Hover is doing: at the top of the screen under the menu bar, until the user drags it.
 /// Everything comes out of the same body:
 /// - the sphere alone: idle, microphone off (graphite) or listening (Iris, with the voice);
-/// - it widens for words: "Listening", "Working" or "Waiting for you" (`CalmState`), or each word heard and each step with
-///   live captions;
+/// - it widens for words: "Working" or "Waiting for you" (`CalmState`), or each word heard and each step with live captions;
 /// - under the pointer it opens to the right, on the microphone and a sliver of the text field; a click on that opens it to type;
 ///   while a task runs, a button to stop it is at the end;
 /// - a click on the sphere lowers it over the last requests and their answers;

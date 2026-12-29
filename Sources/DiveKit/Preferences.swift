@@ -107,7 +107,7 @@ public enum Preferences {
     /// Seconds without your input before a paused task goes on
     public static var touchResume: Double { store.object(forKey: "touchResume") == nil ? 2 : max(0.5, store.double(forKey: "touchResume")) }
 
-    /// Show each word heard and each step in the orb's capsule, instead of off, listening and working
+    /// Show each word heard and each step in the orb's capsule, instead of “Working”
     public static var liveCaptions: Bool {
         get { store.bool(forKey: "liveCaptions") }
         set { store.set(newValue, forKey: "liveCaptions") }

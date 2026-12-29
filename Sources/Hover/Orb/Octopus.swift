@@ -76,17 +76,19 @@ import simd
         guard let sheet = acts[stage.act] else { return nil }
         let corner = number / OrbAct.columns * side * sheet.columns + number % OrbAct.columns * side
         return Self.paint(
-            sheet.pixels, columns: sheet.columns, corner: corner, side: side, head: sheet.heads[number], eyes: eyes, grey: grey, red: red,
-            light: 1 + 0.3 * voice)
+            sheet.pixels, columns: sheet.columns, corner: corner, side: side, across: 3.717, head: sheet.heads[number], eyes: eyes, grey: grey,
+            red: red, light: 1 + 0.3 * voice)
     }
 
-    /// The body in a square of `side` pixels, and the eyes on it. `head`: how far up the head is, and how it leans.
+    /// The body in a square of `side` pixels, and the eyes on it. `across`: the side in units, the head's radius being 1. The orb is
+    /// round: its images leave a margin all around, the ones of setup do not. `head`: how far up the head is, and how it leans.
     fileprivate static func paint(
-        _ pixels: [UInt32], columns: Int, corner: Int, side: Int, head: [Float], eyes: Eyes, grey: Float = 0, red: Float = 0, light: Float = 1
+        _ pixels: [UInt32], columns: Int, corner: Int, side: Int, across: Float = 3.42, head: [Float], eyes: Eyes, grey: Float = 0, red: Float = 0,
+        light: Float = 1
     ) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        // How the images are framed (`octo.py`): the size of a unit, the head's radius being 1, and how far the head is above the middle.
-        let unit = Float(side) / 3.42, above = 0.27 * unit, middle = Float(side) / 2
+        // How the images are framed: the size of a unit, and how far the head is above the middle.
+        let unit = Float(side) / across, above = 0.27 * unit, middle = Float(side) / 2
         let lean = (cos: cos(head[1]), sin: sin(head[1])), plain = grey < 0.004 && red < 0.004 && light < 1.002
         let black = SIMD4<Float>(9, 2, 4, 255), white = SIMD4<Float>(repeating: 255)
         var bytes = Data(count: 4 * side * side)
