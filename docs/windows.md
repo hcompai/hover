@@ -26,7 +26,6 @@ What differs from the Mac:
 - ElevenLabs takes an API key; there is no browser sign-in.
 - The voice model runs on the processor with ONNX Runtime, and downloads 660 MB.
 - The orb is opaque: Liquid Glass belongs to macOS 26.
-- With **Glass Look**, on by default, the octopus does not greet you in setup.
 
 ## How it is built
 

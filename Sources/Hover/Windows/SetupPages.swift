@@ -133,7 +133,10 @@
 
         private var welcome: Node {
             let model = model, state = state
-            let home = Size({ _ in CGSize(width: CursorLoop.logo, height: CursorLoop.logo) }).drawn { r, _ in state.home = r }
+            // As on a Mac: the octopus, or the logo without the glass look.
+            let glass = Preferences.glassLook, side = glass ? 132 : CursorLoop.logo
+            if glass { state.greet() }
+            let home = Size({ _ in CGSize(width: side, height: side) }).drawn { r, _ in state.home = r }
             let start = Node.button("Get started", .primary, isDefault: true) { model.next() }
             let placed = Size(start.size).drawn { r, painter in
                 state.start = r; start.paint(r, painter)
@@ -150,7 +153,11 @@
             return Size({ CGSize(width: $0, height: 0) }).drawn { r, painter in
                 painter.dots(r)
                 page.frame(r.width, r.height).paint(r, painter)
-                painter.cursor(from: state.home, to: state.start)
+                if glass, let greeter = state.greeter {
+                    painter.welcomer(greeter, from: state.home, to: state.start)
+                } else if !glass {
+                    painter.cursor(from: state.home, to: state.start)
+                }
             }
         }
         private var terms: Node {
@@ -672,6 +679,19 @@
         fileprivate(set) var question: Question? { didSet { changed() } }
         /// Where the welcome page's cursor rests, and the button it visits.
         fileprivate var home = CGRect.zero, start = CGRect.zero
+        /// The octopus of the welcome page, once its images are read.
+        fileprivate private(set) var greeter: Greeter?
+        private var greeting = false
+        fileprivate func greet() {
+            guard !greeting else { return }
+            greeting = true
+            Task {
+                let read = Greeter()
+                await read.read()
+                greeter = read
+                changed()
+            }
+        }
         var changed: () -> Void = {}
         /// Gives the keyboard to a field.
         var type: ((String) -> Void)?
@@ -718,22 +738,50 @@
                 if let dots = Self.grid?.dots { c.addPath(dots); c.fillPath() }
             }
         }
+        /// Eight short strokes thrown out from a click, fading as they go.
+        private func spark(_ f: CursorLoop.Frame) {
+            guard f.spark > 0, f.spark < 1 else { return }
+            let e = houseEase(f.spark), path = NSBezierPath()
+            for i in 0..<8 {
+                let a = Double(i) / 8 * 2 * .pi, r0 = 8 + 14 * e, r1 = r0 + 7 * (1 - e)
+                path.move(to: CGPoint(x: f.press.x + cos(a) * r0, y: f.press.y + sin(a) * r0))
+                path.line(to: CGPoint(x: f.press.x + cos(a) * r1, y: f.press.y + sin(a) * r1))
+            }
+            path.lineWidth = 1.6
+            path.lineCapStyle = .round
+            p.accent.withAlphaComponent(1 - e).setStroke()
+            path.stroke()
+        }
+        /// The glass look, as `Welcomer` on a Mac: the octopus watches its arrow of glass go to the button and back.
+        func welcomer(_ greeter: Greeter, from home: CGRect, to start: CGRect) {
+            let arrow: CGFloat = 52, tip = CGPoint(x: 0.18, y: 0.16)
+            // The arrow floats beside the head.
+            let rest = CGRect(x: home.maxX - 6, y: home.minY + 14, width: CursorLoop.logo, height: CursorLoop.logo)
+            let now = Motion.still ? 0 : age, f = CursorLoop(home: rest, target: start).frame(at: now.truncatingRemainder(dividingBy: CursorLoop.period))
+            let unit = Double(home.width / 3.42), gaze = SIMD2(Double(f.tip.x + 8 - home.midX) / unit, Double(home.midY - f.tip.y - 8) / unit)
+            spark(f)
+            if let body = greeter.image(at: now, gaze: gaze) { picture(body, in: home) }
+            if let image = greeter.arrow(at: now) {
+                let size = 0.72 + 0.28 * (f.size - CursorLoop.pointer) / (CursorLoop.logo - CursorLoop.pointer)
+                c.saveGState()
+                c.concatenate(CGAffineTransform(translationX: f.tip.x, y: f.tip.y).scaledBy(x: size, y: size).rotated(by: f.tilt * .pi / 180))
+                picture(image, in: CGRect(x: -arrow * tip.x, y: -arrow * tip.y, width: arrow, height: arrow))
+                c.restoreGState()
+            }
+            if !Motion.still { board.window?.keepsMoving() }
+        }
+        /// Upright here, where y goes down.
+        private func picture(_ image: CGImage, in r: CGRect) {
+            c.saveGState()
+            c.translateBy(x: r.minX, y: r.maxY); c.scaleBy(x: 1, y: -1)
+            c.draw(image, in: CGRect(origin: .zero, size: r.size))
+            c.restoreGState()
+        }
         /// Hover's cursor, alive: it rests as the logo, then visits the button. It never clicks for real.
         func cursor(from home: CGRect, to start: CGRect) {
             let loop = CursorLoop(home: home, target: start), t = Motion.still ? 0 : age.truncatingRemainder(dividingBy: CursorLoop.period),
                 f = loop.frame(at: t)
-            if f.spark > 0, f.spark < 1 {
-                let e = houseEase(f.spark), path = NSBezierPath()
-                for i in 0..<8 {
-                    let a = Double(i) / 8 * 2 * .pi, r0 = 8 + 14 * e, r1 = r0 + 7 * (1 - e)
-                    path.move(to: CGPoint(x: f.press.x + cos(a) * r0, y: f.press.y + sin(a) * r0))
-                    path.line(to: CGPoint(x: f.press.x + cos(a) * r1, y: f.press.y + sin(a) * r1))
-                }
-                path.lineWidth = 1.6
-                path.lineCapStyle = .round
-                p.accent.withAlphaComponent(1 - e).setStroke()
-                path.stroke()
-            }
+            spark(f)
             c.saveGState()
             c.concatenate(
                 CGAffineTransform(translationX: f.tip.x, y: f.tip.y).scaledBy(x: f.size / CursorLoop.logo, y: f.size / CursorLoop.logo).rotated(
