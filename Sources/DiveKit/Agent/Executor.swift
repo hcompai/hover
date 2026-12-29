@@ -330,6 +330,7 @@ public enum InkEvent: Sendable {
         lastUnread = page.text
         batch.touchedDesktop = true
         if page.append { try await input.press(["cmd", "down"]) }
+        if page.replace { try await input.press(["cmd", "a"]) }
         // By the page's title: the element that takes the keys says nothing about the text.
         let lineBreak = LineBreak.kind(of: nil, app: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         try await input.type(page.text, lineBreak: lineBreak, checking: validate)

@@ -118,7 +118,7 @@ extension FieldText {
         /// Allow a short accessibility update delay, without sleeping on the normal path.
         func settledStatus() async throws -> WriteEvidence.Status {
             var result = readback()
-            #if os(Windows)
+            #if os(Windows) || os(Linux)
                 // The keys wait in the queue of the program, which takes them one by one.
                 let waits = [15, 35, 70, 130, 250, 500]
             #else

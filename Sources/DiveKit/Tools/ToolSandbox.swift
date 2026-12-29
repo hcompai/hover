@@ -1,5 +1,5 @@
 import Foundation
-#if !os(Windows)
+#if os(macOS)
     import Darwin
     import JavaScriptCore
 #endif
@@ -23,7 +23,7 @@ public enum ToolSandbox {
         var message = 4 << 20
     }
 
-    #if !os(Windows)
+    #if os(macOS)
         // MARK: the process that runs the code
 
         /// First thing in `main`: this process may have been started to run a tool. Never comes back if so.
@@ -199,7 +199,7 @@ public enum ToolSandbox {
     }
 }
 
-#if !os(Windows)
+#if os(macOS)
     /// Hover itself, started again to run one tool.
     private final class ToolProcess: @unchecked Sendable {
         private let process = Process(), stdin = Pipe(), stdout = Pipe()

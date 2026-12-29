@@ -1,0 +1,9 @@
+module CX11 [system] {
+  header "shim.h"
+  link "X11"
+  link "Xtst"
+  link "Xext"
+  link "Xrandr"
+  link "Xfixes"
+  export *
+}

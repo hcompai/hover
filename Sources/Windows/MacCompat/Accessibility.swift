@@ -1,5 +1,7 @@
 import CHoverWin
-import WinSDK
+#if os(Windows)
+    import WinSDK
+#endif
 
 // Apple's Accessibility calls over UI Automation. Roles, attributes and errors keep Apple's names and meaning, so the shared
 // code reads a Windows app as it reads a Mac one. What cannot be read is `.cannotComplete`, never "nothing there": the code that
@@ -74,9 +76,19 @@ public func AXUIElementCreateApplication(_ pid: pid_t) -> AXUIElement { AXUIElem
 /// UI Automation has one limit for the whole process, set in `hv_ax_start`.
 @discardableResult public func AXUIElementSetMessagingTimeout(_ element: AXUIElement, _ seconds: Float) -> AXError { .success }
 
-/// Windows asks for no permission to read or drive the user's apps.
-public func AXIsProcessTrusted() -> Bool { hv_ax_start() }
-@discardableResult public func AXIsProcessTrustedWithOptions(_ options: CFDictionary?) -> Bool { hv_ax_start() }
+#if os(Linux)
+    /// `HOVER_AX=on` reads the apps through AT-SPI. Off, the default, every app answers that it shows nothing: never that it cannot be
+    /// read, which would hide its windows.
+    public let accessibilityOn = ProcessInfo.processInfo.environment["HOVER_AX"] == "on"
+
+    /// Linux asks for no permission to read or drive the user's apps.
+    public func AXIsProcessTrusted() -> Bool { !accessibilityOn || hv_ax_start() }
+    @discardableResult public func AXIsProcessTrustedWithOptions(_ options: CFDictionary?) -> Bool { AXIsProcessTrusted() }
+#else
+    /// Windows asks for no permission to read or drive the user's apps.
+    public func AXIsProcessTrusted() -> Bool { hv_ax_start() }
+    @discardableResult public func AXIsProcessTrustedWithOptions(_ options: CFDictionary?) -> Bool { hv_ax_start() }
+#endif
 
 public struct AXCopyMultipleAttributeOptions: OptionSet, Sendable {
     public let rawValue: UInt32
@@ -203,6 +215,9 @@ private func wrapped(_ status: HVStatus, _ e: OpaquePointer?) throws -> AXUIElem
 }
 
 private func element(of hwnd: HWND) throws -> AXUIElement {
+    #if os(Linux)
+        guard accessibilityOn else { throw AXFailure(.noValue) }
+    #endif
     var e: OpaquePointer?
     return try wrapped(hv_ax_window(Int64(Int(bitPattern: hwnd)), &e), e)
 }
@@ -214,6 +229,9 @@ private func text(_ status: HVStatus, _ raw: UnsafeMutablePointer<UInt16>?) thro
 }
 
 private func focused() throws -> AXUIElement {
+    #if os(Linux)
+        guard accessibilityOn else { throw AXFailure(.noValue) }
+    #endif
     var e: OpaquePointer?
     return try wrapped(hv_ax_focused(&e), e)
 }
@@ -225,7 +243,11 @@ private func appValue(_ pid: pid_t, _ name: String) throws -> Any {
     switch name {
     case kAXRoleAttribute: return kAXApplicationRole
     case kAXTitleAttribute: return RunningPrograms.name(pid)
-    case kAXWindowsAttribute, kAXChildrenAttribute: return try mine().map(element(of:))
+    case kAXWindowsAttribute, kAXChildrenAttribute:
+        #if os(Linux)
+            guard accessibilityOn else { return [AXUIElement]() }
+        #endif
+        return try mine().map(element(of:))
     case kAXFocusedWindowAttribute, kAXMainWindowAttribute:
         if let front = GetForegroundWindow(), DesktopWindow.owner(front) == pid { return try element(of: front) }
         guard let first = mine().first else { throw AXFailure(.noValue) }
@@ -424,21 +446,24 @@ private func value(_ element: AXUIElement, _ e: OpaquePointer, _ i: ElementInfo,
     }
 }
 
-/// Frames are given without the invisible borders of a window; SetWindowPos counts them.
-private func place(_ hwnd: HWND, _ name: String, _ value: Any) -> Bool {
-    if name == kAXMinimizedAttribute { return value as? Bool == true ? ShowWindow(hwnd, SW_MINIMIZE) : ShowWindow(hwnd, SW_RESTORE) }
-    var outer = RECT()
-    GetWindowRect(hwnd, &outer)
-    let seen = DesktopWindow.frame(hwnd), whole = outer.cgRect
-    let quiet = UINT(SWP_NOZORDER | SWP_NOACTIVATE)
-    switch (value as? AXValue)?.content {
-    case .point(let p):
-        return SetWindowPos(hwnd, nil, Int32(p.x - (seen.minX - whole.minX)), Int32(p.y - (seen.minY - whole.minY)), 0, 0, quiet | UINT(SWP_NOSIZE))
-    case .size(let s):
-        return SetWindowPos(hwnd, nil, 0, 0, Int32(s.width + whole.width - seen.width), Int32(s.height + whole.height - seen.height), quiet | UINT(SWP_NOMOVE))
-    default: return false
+#if os(Windows)
+    /// Frames are given without the invisible borders of a window; SetWindowPos counts them.
+    private func place(_ hwnd: HWND, _ name: String, _ value: Any) -> Bool {
+        if name == kAXMinimizedAttribute { return value as? Bool == true ? ShowWindow(hwnd, SW_MINIMIZE) : ShowWindow(hwnd, SW_RESTORE) }
+        var outer = RECT()
+        GetWindowRect(hwnd, &outer)
+        let seen = DesktopWindow.frame(hwnd), whole = outer.cgRect
+        let quiet = UINT(SWP_NOZORDER | SWP_NOACTIVATE)
+        switch (value as? AXValue)?.content {
+        case .point(let p):
+            return SetWindowPos(hwnd, nil, Int32(p.x - (seen.minX - whole.minX)), Int32(p.y - (seen.minY - whole.minY)), 0, 0, quiet | UINT(SWP_NOSIZE))
+        case .size(let s):
+            let width = Int32(s.width + whole.width - seen.width), height = Int32(s.height + whole.height - seen.height)
+            return SetWindowPos(hwnd, nil, 0, 0, width, height, quiet | UINT(SWP_NOMOVE))
+        default: return false
+        }
     }
-}
+#endif
 
 @discardableResult public func AXUIElementGetPid(_ element: AXUIElement, _ out: UnsafeMutablePointer<pid_t>) -> AXError {
     switch element.kind {
@@ -459,6 +484,9 @@ private func place(_ hwnd: HWND, _ name: String, _ value: Any) -> Bool {
     -> AXError
 {
     out.pointee = nil
+    #if os(Linux)
+        guard accessibilityOn else { return .noValue }
+    #endif
     var e: OpaquePointer?
     do {
         let hit = try wrapped(hv_ax_at(Double(x), Double(y), &e), e)

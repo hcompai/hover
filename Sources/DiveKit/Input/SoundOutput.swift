@@ -76,7 +76,7 @@ extension SoundOutput {
     }
 }
 
-#if !os(Windows)
+#if os(macOS)
     /// The output chosen in System Settings, through CoreAudio. It needs no permission.
     struct DefaultSoundOutput: SoundOutput {
         private let device: AudioObjectID

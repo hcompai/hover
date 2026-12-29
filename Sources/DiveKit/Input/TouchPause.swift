@@ -106,7 +106,7 @@ import AppKit
     static let notDone = "Not done: the user took the mouse or keyboard. Look at the new screen before acting again."
 }
 
-#if !os(Windows)
+#if os(macOS)
     /// Fingers that land on the trackpad, moving or not. macOS sends a gesture event for touches, and `NSEvent.allTouches` reads them
     /// on an event tap that only listens: public API, with the Accessibility access Hover already has.
     @MainActor final class FingerTap {

@@ -70,3 +70,51 @@ let package = Package(
         ] + apple.map { .target(name: $0, dependencies: ["MacCompat"], path: "Sources/Windows/Apple/" + $0, swiftSettings: v5) }
     package.cxxLanguageStandard = .cxx20
 #endif
+
+#if os(Linux)
+    // For benchmarks on an X11 desktop: the agent without its windows, voice, camera or updates. Sources/Windows/MacCompat gives the
+    // shared code Apple's modules, over X11 here; Sources/Linux/CHoverWin implements the C headers of Windows' helpers.
+    let apple = [
+        "AppKit", "ApplicationServices", "AudioToolbox", "AVFAudio", "AVFoundation", "CoreAudio", "CoreGraphics", "CoreImage", "CoreMedia", "CoreML",
+        "CoreText", "CoreVideo", "Darwin", "ImageIO", "JavaScriptCore", "NaturalLanguage", "Network", "os", "QuartzCore", "ScreenCaptureKit", "Security",
+        "simd", "SwiftUI", "UniformTypeIdentifiers", "VideoToolbox", "Vision",
+    ]
+    let v5: [SwiftSetting] = [.swiftLanguageMode(.v5)]
+    // The C helpers' headers and libraries, as `pkg-config` gives them on Ubuntu (Sources/Linux/CHoverWin/test/Makefile has the list).
+    let headers = [
+        "/usr/include/libpng16", "/usr/include/webp", "/usr/include/freetype2", "/usr/include/leptonica", "/usr/include/at-spi-2.0",
+        "/usr/include/dbus-1.0", "/usr/lib/x86_64-linux-gnu/dbus-1.0/include", "/usr/lib/aarch64-linux-gnu/dbus-1.0/include", "/usr/include/glib-2.0",
+        "/usr/lib/x86_64-linux-gnu/glib-2.0/include", "/usr/lib/aarch64-linux-gnu/glib-2.0/include",
+    ]
+    let libraries = [
+        "curl", "jpeg", "png16", "webp", "X11", "Xfixes", "Xcomposite", "fontconfig", "freetype", "tesseract", "atspi", "dbus-1", "gobject-2.0",
+        "glib-2.0", "xcb", "pthread", "m",
+    ]
+    package.products = [.executable(name: "hover-run", targets: ["HoverRun"])]
+    package.targets =
+        [
+            .target(name: "Carbon", path: "Sources/Windows/Carbon"),
+            .systemLibrary(name: "CX11", path: "Sources/Linux/CX11"),
+            .target(
+                name: "CHoverWin", path: "Sources/Linux/CHoverWin", exclude: ["test", "NOTES.md", "BUILD.md"],
+                cSettings: [.unsafeFlags(["-std=c11"] + headers.flatMap { ["-isystem", $0] })], linkerSettings: libraries.map { .linkedLibrary($0) }),
+            // The files over Win32 are replaced by those of MacCompat/Linux.
+            .target(
+                name: "MacCompat", dependencies: ["Carbon", "CHoverWin", "CX11"], path: "Sources/Windows/MacCompat",
+                exclude: [
+                    "Displays.swift", "Events.swift", "Keyboard.swift", "Layouts.swift", "Listener.swift", "Menus.swift", "Monitors.swift", "Panels.swift",
+                    "Workspace.swift",
+                    // Hover's own windows: none on Linux.
+                    "Layers.swift", "TextView.swift", "Views.swift",
+                ],
+                swiftSettings: v5),
+            .target(name: "CryptoKit", path: "Sources/Windows/Apple/CryptoKit", swiftSettings: v5),
+            .target(
+                name: "DiveKit", dependencies: ["Carbon", "CHoverWin", "CryptoKit"] + apple.map { .init(stringLiteral: $0) },
+                exclude: [
+                    "Audio/ParakeetCoreML.swift", "Audio/ParakeetFiles.swift", "Audio/SileroVAD.swift", "Audio/SmartTurn.swift", "Audio/VoiceIO.swift",
+                    "Input/AppScript.swift", "Model/MacSeal.swift", "Screen/Camera.swift",
+                ], swiftSettings: v5),
+            .executableTarget(name: "HoverRun", dependencies: ["DiveKit"], path: "Sources/Linux/HoverRun", swiftSettings: v5),
+        ] + apple.map { .target(name: $0, dependencies: ["MacCompat"], path: "Sources/Windows/Apple/" + $0, swiftSettings: v5) }
+#endif

@@ -21,6 +21,10 @@ enum HiddenWindows {
 
     static func look() -> Look {
         var look = Look()
+        #if os(Linux)
+            // AT-SPI does not tie its windows to X's: none could be told visible, and every browser would be blanked out.
+            return look
+        #endif
         var engines: [pid_t: Engine] = [:]
         for app in NSWorkspace.shared.runningApplications { engines[app.processIdentifier] = engine(app) }
         guard !engines.isEmpty else { return look }
@@ -61,6 +65,9 @@ enum HiddenWindows {
     }
 
     static func hides(_ window: AXUIElement) -> Bool {
+        #if os(Linux)
+            return false
+        #endif
         guard let pid = AXRead.pid(window), let app = NSRunningApplication(processIdentifier: pid), let engine = engine(app) else { return false }
         return verdict(window, id: id(of: window) ?? 0, engine) == .hidden
     }
@@ -228,7 +235,7 @@ enum HiddenWindows {
 
     /// The window server's number of an Accessibility window. No public call gives it; without it, browsers stay hidden.
     private static func id(of window: AXUIElement) -> CGWindowID? {
-        #if os(Windows)
+        #if os(Windows) || os(Linux)
             return AXWindowID(window)
         #else
             typealias Call = @convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError

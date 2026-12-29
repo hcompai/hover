@@ -1,6 +1,8 @@
 import CHoverWin
 import Foundation
-import WinSDK
+#if os(Windows)
+    import WinSDK
+#endif
 
 // ScreenCaptureKit over GDI. The Mac leaves a window out of the picture and shows what is behind; Windows cannot do that for
 // another app's window, so its place is painted over. A picture is given only when no window moved while it was taken: else the

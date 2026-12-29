@@ -1,6 +1,12 @@
 import CHoverWin
 import Foundation
 
+#if os(Linux)
+    private typealias Wide = WideText
+#else
+    private typealias Wide = UTF16
+#endif
+
 // CoreGraphics and ImageIO as the shared code uses them: pictures in memory, always BGRA with the top row first.
 
 /// The pixels of a picture, shared between those that show it.
@@ -331,7 +337,7 @@ public final class CGContext {
         let before = color.a < 1 ? Array(UnsafeBufferPointer(start: target, count: bytesPerRow * height)) : []
         defer { for (i, old) in before.enumerated() where old != target[i] { target[i] = UInt8(Double(old) * (1 - color.a) + Double(target[i]) * color.a) } }
         let top = Double(height) - y * zoom - font.lineHeight * zoom
-        words.withCString(encodedAs: UTF16.self) {
+        words.withCString(encodedAs: Wide.self) {
             _ = hv_image_text(
                 target, Int32(width), Int32(height), $0, Int32(x * zoom), Int32(top), Int32((font.size * zoom).rounded()), font.bold, rgb)
         }
@@ -580,7 +586,7 @@ extension NSAttributedString {
     public func size() -> CGSize {
         let font = length > 0 ? attribute(.font, at: 0, effectiveRange: nil) as? NSFont ?? .systemFont(ofSize: 12) : .systemFont(ofSize: 12)
         if !font.isPlain || NSGraphicsContext.current?.context.canvas != nil { return TextLayout.of(self)?.size ?? .zero }
-        let wide = string.withCString(encodedAs: UTF16.self) { hv_image_text(nil, 1, 1, $0, 0, 0, Int32(font.size.rounded()), font.bold, 0) }
+        let wide = string.withCString(encodedAs: Wide.self) { hv_image_text(nil, 1, 1, $0, 0, 0, Int32(font.size.rounded()), font.bold, 0) }
         return CGSize(width: Double(wide), height: font.lineHeight)
     }
     /// The corner where the words begin: the upper left one where `y` goes down, else the lower left one.

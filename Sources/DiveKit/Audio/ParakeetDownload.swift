@@ -42,7 +42,7 @@ public enum ParakeetDownload {
             done += file.size
             return false
         }
-        #if os(Windows)
+        #if os(Windows) || os(Linux)
             let free = (try? fm.attributesOfFileSystem(forPath: draft.path))?[.systemFreeSize] as? Int64
         #else
             let free = (try? draft.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage

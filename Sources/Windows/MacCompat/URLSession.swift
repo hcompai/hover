@@ -1,6 +1,14 @@
 import CHoverWin
 import Foundation
-import WinSDK
+#if os(Windows)
+    import WinSDK
+#endif
+
+#if os(Linux)
+    private typealias Wide = WideText
+#else
+    private typealias Wide = UTF16
+#endif
 
 // Apple's URLSession over WinHTTP, as far as the shared code uses it. Windows gives its proxy settings, its certificates and
 // HTTP/2. The user's Windows sign-in is never given to a website, no cookie is kept, and nothing is cached.
@@ -224,10 +232,10 @@ final class Wire: @unchecked Sendable {
         let lines = headers.map { "\($0.key): \($0.value)" }.joined(separator: "\r\n")
         let body = webSocket ? Data() : request.httpBody ?? Data()
         let context = Swift.Unmanaged.passRetained(Context(url, sink))
-        raw = host.withCString(encodedAs: UTF16.self) { host in
-            path.withCString(encodedAs: UTF16.self) { path in
-                (request.httpMethod ?? "GET").withCString(encodedAs: UTF16.self) { method in
-                    lines.withCString(encodedAs: UTF16.self) { lines in
+        raw = host.withCString(encodedAs: Wide.self) { host in
+            path.withCString(encodedAs: Wide.self) { path in
+                (request.httpMethod ?? "GET").withCString(encodedAs: Wide.self) { method in
+                    lines.withCString(encodedAs: Wide.self) { lines in
                         body.withUnsafeBytes { bytes in
                             var r = HVHttpRequest(
                                 host: host, path: path, method: method, headers: lines, port: UInt16(clamping: parts.port ?? (secure ? 443 : 80)),
@@ -251,11 +259,11 @@ final class Wire: @unchecked Sendable {
         guard let raw else { return }
         let context = Swift.Unmanaged<Context>.fromOpaque(raw)
         let x = context.takeUnretainedValue()
-        switch HVHttpEvent(event) {
+        switch HVHttpEvent(rawValue: numericCast(event)) {
         case HV_HTTP_HEAD:
             let head = data!.assumingMemoryBound(to: HVHttpHead.self).pointee
             var fields: [String: String] = [:]
-            for line in String(decodingCString: head.headers, as: UTF16.self).components(separatedBy: "\r\n").dropFirst() {
+            for line in String(decodingCString: head.headers, as: Wide.self).components(separatedBy: "\r\n").dropFirst() {
                 guard let colon = line.firstIndex(of: ":") else { continue }
                 let name = String(line[..<colon]), value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
                 fields[name] = fields[name].map { $0 + ", " + value } ?? value

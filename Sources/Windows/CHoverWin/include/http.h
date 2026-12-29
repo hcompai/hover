@@ -1,6 +1,9 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#ifdef __linux__
+#include <stddef.h>  // wchar_t, which C does not define by itself
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif

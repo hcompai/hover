@@ -1,6 +1,23 @@
 import CHoverWin
 import Foundation
-import WinSDK
+#if os(Windows)
+    import WinSDK
+#endif
+
+#if os(Linux)
+    private typealias Wide = WideText
+
+    /// As Windows' own, for the scalars of image.h: freed with `free`.
+    private func _wcsdup(_ text: UnsafePointer<wchar_t>) -> UnsafeMutablePointer<wchar_t>? {
+        var count = 1
+        while text[count - 1] != 0 { count += 1 }
+        let copy = malloc(count * MemoryLayout<wchar_t>.size)?.assumingMemoryBound(to: wchar_t.self)
+        copy?.update(from: text, count: count)
+        return copy
+    }
+#else
+    private typealias Wide = UTF16
+#endif
 
 // Vision's text recognition over the OCR that comes with Windows, and NaturalLanguage's guess of a language.
 
@@ -35,7 +52,7 @@ public final class VNImageRequestHandler {
         let whole = image.copied()
         for request in requests {
             var words: UnsafeMutablePointer<HVWord>?
-            let tags = request.recognitionLanguages.map { $0.withCString(encodedAs: UTF16.self) { _wcsdup($0) } }
+            let tags = request.recognitionLanguages.map { $0.withCString(encodedAs: Wide.self) { _wcsdup($0) } }
             defer { for t in tags { free(t) } }
             var list = tags.map { UnsafePointer($0) } + [nil]
             let count = hv_ocr(whole.base, Int32(whole.width), Int32(whole.height), &list, &words)
@@ -61,7 +78,11 @@ public final class VNImageRequestHandler {
             line = []
         }
         for w in words {
-            let text = withUnsafeBytes(of: w.text) { String(decodingCString: $0.bindMemory(to: UInt16.self).baseAddress!, as: UTF16.self) }
+            #if os(Linux)
+                let text = withUnsafeBytes(of: w.text) { String(decodingCString: $0.bindMemory(to: wchar_t.self).baseAddress!, as: Wide.self) }
+            #else
+                let text = withUnsafeBytes(of: w.text) { String(decodingCString: $0.bindMemory(to: UInt16.self).baseAddress!, as: UTF16.self) }
+            #endif
             let word = Word(text: text, box: CGRect(x: CGFloat(w.x), y: CGFloat(w.y), width: CGFloat(w.width), height: CGFloat(w.height)))
             // Windows makes one line of two buttons side by side, or of the cells of a table.
             if w.line != number || line.last.map({ word.box.minX - $0.box.maxX > 1.1 * max($0.box.height, word.box.height) }) == true { close() }

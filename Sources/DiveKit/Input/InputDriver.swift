@@ -290,7 +290,7 @@ public struct InputError: Error, CustomStringConvertible, Sendable {
 
     /// The key press that means `keys` on the layout in use now.
     private func resolve(_ keys: [String]) throws -> KeyPress {
-        #if os(Windows)
+        #if os(Windows) || os(Linux)
             let keys = WindowsKeys.here(keys, explorer: NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder")
         #endif
         return try KeyPress.resolve(
@@ -364,7 +364,7 @@ public struct InputError: Error, CustomStringConvertible, Sendable {
             for (i, unit) in units.enumerated() {
                 if Task.isCancelled { throw CancellationError() }
                 chunk.append(unit)
-                #if os(Windows)
+                #if os(Windows) || os(Linux)
                     // An emoji or a letter of another alphabet goes alone, and is read before the next.
                     let whole = !(0xD800...0xDBFF).contains(unit), typed = CGEvent.isTyped(unit)
                     if whole, !typed || chunk.count >= 4 {

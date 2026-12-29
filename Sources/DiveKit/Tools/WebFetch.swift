@@ -60,7 +60,11 @@ enum WebFetch {
 
     private static func resolve(_ host: String) -> [String] {
         var hints = addrinfo(), found: UnsafeMutablePointer<addrinfo>?
-        hints.ai_socktype = SOCK_STREAM
+        #if os(Linux)
+            hints.ai_socktype = Int32(SOCK_STREAM.rawValue)
+        #else
+            hints.ai_socktype = SOCK_STREAM
+        #endif
         guard getaddrinfo(host, nil, &hints, &found) == 0 else { return [] }
         defer { freeaddrinfo(found) }
         var out: [String] = [], node = found

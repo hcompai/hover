@@ -1,0 +1,2 @@
+# Caches the libraries keep for the life of the process.
+leak:libfontconfig.so

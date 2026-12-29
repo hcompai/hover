@@ -1,4 +1,4 @@
-#if os(Windows)
+#if os(Windows) || os(Linux)
     import Foundation
 
     /// Shortcuts have one spelling in Hover's own code, the Mac's ("cmd+q" quits): its guards and its commands read that one. What
@@ -90,19 +90,32 @@
         }
     }
 
-    /// The shared texts name the Mac and its parts; Holo and the user are on a PC.
+    /// The shared texts name the Mac and its parts; Holo and the user are on a PC, or on a Linux desktop with Chromium.
     enum WindowsWords {
-        private static let words: [(String, String)] = [
-            (" (or the green window button)", ""), ("Never cmd+w or cmd+q", "Never ctrl+w or alt+f4"), ("ctrl+cmd+f", "f11"),
-            ("name Safari, or let", "let"), (" For web tasks, try Safari.", ""), (" that works there (Safari)", " that works there"),
-            ("a Mac application", "an application"), ("user's Mac", "user's Windows PC"), ("their Mac", "their Windows PC"),
-            ("the Mac's", "the PC's"), ("this Mac", "this PC"), ("The Mac", "The PC"), ("the Mac", "the PC"), ("another Mac", "another PC"),
-            ("Le Mac", "Le PC"), ("ce Mac", "ce PC"), ("le Dock", "la barre des tâches"), ("the Dock", "the taskbar"),
-            ("(Recents, AirDrop, a search, a dialog)", "(Home, This PC, a search, a dialog)"),
-            ("Control Center or System Settings", "Settings"), ("System Settings", "Settings"), ("Spotlight", "the Start menu"),
-            ("macOS", "Windows"), ("the Trash", "the Recycle Bin"), ("Finder", "File Explorer"), ("⌘⇧.", "Ctrl+Shift+."), ("⌃⌘H", "Ctrl+Win+J"),
-            ("⌃H", "Ctrl+Win+H"), ("Stopped from the Dock", "Stopped from the menu"),
-        ]
+        #if os(Linux)
+            private static let words: [(String, String)] = [
+                (" (or the green window button)", ""), ("Never cmd+w or cmd+q", "Never ctrl+w or alt+f4"), ("ctrl+cmd+f", "f11"),
+                ("name Safari, or let", "let"), (" For web tasks, try Safari.", ""), (" that works there (Safari)", " that works there (Chromium)"),
+                ("a Mac application", "an application"), ("user's Mac", "user's Linux computer"), ("their Mac", "their Linux computer"),
+                ("the Mac's", "the computer's"), ("this Mac", "this computer"), ("The Mac", "The computer"), ("the Mac", "the computer"),
+                ("another Mac", "another computer"), ("Le Mac", "L'ordinateur"), ("ce Mac", "cet ordinateur"), ("le Dock", "la barre des tâches"),
+                ("the Dock", "the taskbar"), ("(Recents, AirDrop, a search, a dialog)", "(Home, a search, a dialog)"),
+                ("Control Center or System Settings", "Settings"), ("System Settings", "Settings"), ("Spotlight", "the app launcher"),
+                ("macOS", "Linux"), ("Finder", "the file manager"), ("⌘⇧.", "Ctrl+Shift+."), ("Stopped from the Dock", "Stopped"),
+            ]
+        #else
+            private static let words: [(String, String)] = [
+                (" (or the green window button)", ""), ("Never cmd+w or cmd+q", "Never ctrl+w or alt+f4"), ("ctrl+cmd+f", "f11"),
+                ("name Safari, or let", "let"), (" For web tasks, try Safari.", ""), (" that works there (Safari)", " that works there"),
+                ("a Mac application", "an application"), ("user's Mac", "user's Windows PC"), ("their Mac", "their Windows PC"),
+                ("the Mac's", "the PC's"), ("this Mac", "this PC"), ("The Mac", "The PC"), ("the Mac", "the PC"), ("another Mac", "another PC"),
+                ("Le Mac", "Le PC"), ("ce Mac", "ce PC"), ("le Dock", "la barre des tâches"), ("the Dock", "the taskbar"),
+                ("(Recents, AirDrop, a search, a dialog)", "(Home, This PC, a search, a dialog)"),
+                ("Control Center or System Settings", "Settings"), ("System Settings", "Settings"), ("Spotlight", "the Start menu"),
+                ("macOS", "Windows"), ("the Trash", "the Recycle Bin"), ("Finder", "File Explorer"), ("⌘⇧.", "Ctrl+Shift+."), ("⌃⌘H", "Ctrl+Win+J"),
+                ("⌃H", "Ctrl+Win+H"), ("Stopped from the Dock", "Stopped from the menu"),
+            ]
+        #endif
         static func here(_ text: String) -> String {
             var out = text
             for (mac, pc) in words where out.contains(mac) { out = out.replacingOccurrences(of: mac, with: pc) }
@@ -122,7 +135,7 @@
 
 /// A text of Hover's own, in the words of the computer it runs on.
 public func localWords(_ text: String) -> String {
-    #if os(Windows)
+    #if os(Windows) || os(Linux)
         return WindowsWords.here(text)
     #else
         return text

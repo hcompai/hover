@@ -154,7 +154,7 @@ struct KeyPress: Equatable {
                 return KeyPress(code: CGKeyCode(c == "[" ? kVK_LeftArrow : kVK_RightArrow), flags: asked)
             }
         }
-        #if os(Windows)
+        #if os(Windows) || os(Linux)
             if let s = stroke, isShortcut {
                 // A program takes a shortcut for the letter or the digit of its key: on a French keyboard "-" is on the 6, and Ctrl+6 is
                 // another tab. The keypad has its own + and -.
@@ -188,7 +188,7 @@ struct KeyPress: Equatable {
 
     /// ⌘⇧3 to ⌘⇧6, which macOS takes by position before any app sees them.
     private static func takesScreenshot(_ code: CGKeyCode, _ flags: CGEventFlags) -> Bool {
-        #if os(Windows)
+        #if os(Windows) || os(Linux)
             return false  // Ctrl+Shift+3 takes none there
         #else
             return flags.contains([.maskCommand, .maskShift]) && !flags.contains(.maskAlternate) && [20, 21, 23, 22].contains(code)

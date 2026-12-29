@@ -17,6 +17,8 @@ public enum Browser {
         guard let url = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!) else { return nil }
         #if os(Windows)
             return AppLauncher.displayName(url)
+        #elseif os(Linux)
+            return NSWorkspace.name(ofProgram: url.path)
         #else
             let bundle = Bundle(url: url)
             return (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)

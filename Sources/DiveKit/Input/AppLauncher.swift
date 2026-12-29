@@ -38,7 +38,13 @@ public enum AppLauncher {
 #if !os(Windows)
     extension AppLauncher {
         /// The bundle identifier of an installed app.
-        static func identifier(_ app: URL) -> String? { Bundle(url: app)?.bundleIdentifier }
+        static func identifier(_ app: URL) -> String? {
+            #if os(Linux)
+                return NSWorkspace.identifier(ofProgram: app.path)
+            #else
+                return Bundle(url: app)?.bundleIdentifier
+            #endif
+        }
 
         public static func resolve(_ query: String) -> URL? {
             let q = normalize(query)

@@ -34,6 +34,18 @@ import Carbon.HIToolbox
     let window: AXUIElement?
     let text: String
     let append: Bool
+    /// Select everything first: only when no focus can be read (`focusUnreadable`), where Holo sees the field on the screenshot.
+    var replace = false
+
+    /// No accessibility tree (Linux with `HOVER_AX` off): Holo still sees the screenshot, but which element has the keys can't be
+    /// read, so the keys go where Holo clicked, as in a game.
+    static var focusUnreadable: Bool {
+        #if os(Linux)
+            !accessibilityOn
+        #else
+            false
+        #endif
+    }
 
     nonisolated static let typed =
         "Typed, but this page does not let Hover read its text back. Check the screenshot. Do not type it again unless it is missing."
@@ -105,6 +117,11 @@ import Carbon.HIToolbox
         default: return nil
         }
         guard let pid = intent.pid, let app = NSWorkspace.shared.frontmostApplication, app.processIdentifier == pid else { return nil }
+        if focusUnreadable {
+            log(["focus": "unknown", "blind": true])
+            if text.contains(where: \.isNewline) { throw InputError(lineBreak) }
+            return Self(pid: pid, window: nil, text: text, append: mode == .append, replace: mode == .replace)
+        }
         let shell = Browser.frontmostIsBrowser ? nil : WebShell.of(app)
         guard shell != nil || Browser.frontmostIsBrowser else { return nil }
         FieldText.exposeWebContent()
@@ -154,6 +171,7 @@ import Carbon.HIToolbox
     /// Before each few characters: the same window of the same app, and no field that must not get them.
     func isCurrent() -> Bool {
         guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid, !IsSecureEventInputEnabled() else { return false }
+        if Self.focusUnreadable { return true }
         let root = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(root, 0.045)
         return Self.same(window, AXRead.node(root, kAXFocusedWindowAttribute))
