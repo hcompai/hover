@@ -355,6 +355,11 @@ def view(png):
     return list(Image.open(io.BytesIO(png)).convert("L").resize((64, 36)).getdata())
 
 
+def same_view(a, b):
+    """Two grids of the same screen (the app's ViewPrint.same)."""
+    return sum(abs(x - y) > 14 for x, y in zip(a, b)) <= 3
+
+
 def changed_beside(p, a, b):
     """Something changed on the row of a click, be it one digit (the app's FrameDiff.changedBeside; no pointer in these pictures)."""
     x0, _, x1, _ = around(p["x1"], p["y1"], 200)
@@ -717,8 +722,7 @@ def comes_back(p, hist):
     undo each other. A new page, or another number beside the button, is progress (the app's PointerGuard.comesBack)."""
     row = hist[len(hist) - trailing(p, hist) :]
     return len(row) >= 3 and any(
-        sum(abs(x - y) > 14 for x, y in zip(h["print"], p["print"])) <= 3 and not changed_beside(p, h["png"], p["png"])
-        for h in row
+        same_view(h["print"], p["print"]) and not changed_beside(p, h["png"], p["png"]) for h in row
     )
 
 
@@ -1456,10 +1460,10 @@ def run(pw, task, port_traps, game_ports, run_id, counter):
             ineffective = (
                 touched and focus is not None and diff(before, obs, around(focus[0], focus[1], 220)) < 1.5
             ) or (touched and focus is None and diff(before, obs) < 0.4)
-            # The same click again that changed a number beside it did something.
+            # The same click again that changed a number beside it, or brought a new screen, did something (PointerGuard.counts).
             clicked = next((h for h in hist[-1:] if touched and h["png"] is before), None)
-            if ineffective and clicked and trailing(clicked, hist) >= 2 and changed_beside(clicked, before, obs):
-                ineffective = False
+            if ineffective and clicked and trailing(clicked, hist) >= 2:
+                ineffective = not changed_beside(clicked, before, obs) and same_view(clicked["print"], view(obs))
             if ineffective:
                 notes.append(
                     f"The screen around {int(focus[0])},{int(focus[1])} barely changed. Check the screenshot before going on. "

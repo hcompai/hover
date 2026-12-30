@@ -176,6 +176,38 @@ import Foundation
         check(counted.counts(counted.actions.last, from: four3.jpeg, to: stepper("5").jpeg), "a second one that changes the number did something")
         check(!counted.counts(counted.actions.last, from: four3.jpeg, to: stepper("4").jpeg), "one that leaves it did not")
         check(!counted.counts(nil, from: three.jpeg, to: four3.jpeg), "a step without a click has no number beside it")
+        // A calendar whose arrow is far from the days it changes, as in the Calendar app: `first` is the column of the 1st.
+        func month(_ name: String, first: Int) -> Frame {
+            render {
+                func write(_ s: String, _ x: CGFloat, _ y: CGFloat, _ size: CGFloat) {
+                    (s as NSString).draw(
+                        at: NSPoint(x: x, y: y), withAttributes: [.font: NSFont.systemFont(ofSize: size), .foregroundColor: NSColor.black])
+                }
+                write(name, 60, 700, 28)
+                write(">", 1100, 700, 14)
+                for day in 1...30 {
+                    let cell = day - 1 + first
+                    write("\(day)", 80 + CGFloat(cell % 7) * 110, 420 - CGFloat(cell / 7) * 70, 20)
+                }
+            }
+        }
+        let arrow = (x: 1104 / 1.28, y: 1000 - 708 / 0.8)
+        func next(_ frame: Frame) -> PointerAction {
+            var click = PointerAction(name: "click", args: ["element": "Next month arrow", "x": arrow.x, "y": arrow.y])!
+            click.view = ViewPrint.of(frame.jpeg)
+            click.picture = frame.jpeg
+            return click
+        }
+        let june = month("June", first: 1), july = month("July", first: 3), august = month("August", first: 6)
+        check(FrameDiff.effect(june, july, focus: arrow) == .unchanged, "a new month is not seen around the arrow")
+        check(!FrameDiff.changedBeside([arrow], june.jpeg, july.jpeg), "nor on its row")
+        var turned = PointerGuard()
+        turned.record(next(june))
+        check(!turned.counts(turned.actions.last, from: june.jpeg, to: july.jpeg), "a first click is judged around it only")
+        turned.record(next(july))
+        check(turned.counts(turned.actions.last, from: july.jpeg, to: august.jpeg), "a second one that brings another month did something")
+        check(!turned.counts(turned.actions.last, from: july.jpeg, to: july.jpeg), "one that leaves the month did not")
+        check(!turned.counts(turned.actions.last, from: july.jpeg, to: Data()), "nor one after which the screen is not known")
         check(FrameDiff.effect(open, moved, focus: center) == nil, "a moved window cannot supply progress")
         let invalid = Frame(jpeg: Data(), pixelSize: open.pixelSize, bounds: open.bounds, displayID: 1)
         check(FrameDiff.effect(open, invalid, focus: center) == nil, "missing pixels give no verdict")

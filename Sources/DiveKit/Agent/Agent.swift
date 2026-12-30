@@ -2331,8 +2331,9 @@ import ImageIO
                 if revisit.stop { return .failed("I kept scrolling through the same views without making progress.") }
                 notes.append(revisit.note)
             }
-            // Revisiting a familiar path cannot earn extra steps on its own.
-            recentEffect.append(turn.touched && !ineffective && !turn.failed && revisit == nil)
+            // Revisiting a familiar path cannot earn extra steps on its own. Nor can a change that only `counts` saw: a video
+            // beside a button that does nothing would let it be clicked for ever.
+            recentEffect.append(turn.touched && observedEffect != .unchanged && !turn.failed && revisit == nil)
             run.stuckSteps = ineffective || turn.failed ? run.stuckSteps + 1 : 0
             // The same action again and again with no effect: say so, then give up.
             let signature = turn.calls.map { $0.name + $0.arguments }.joined(separator: "|")

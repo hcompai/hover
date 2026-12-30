@@ -184,12 +184,14 @@ struct PointerGuard {
             }
     }
 
-    /// `last`, already recorded, is at least the second click in a row on its spot, and something small changed beside it: it
-    /// did something. A first click does not say: the button may only look different under the pointer.
+    /// `last`, already recorded, is at least the second click in a row on its spot, and it did something: something small
+    /// changed beside it, or the screen is a new one, be it far from the click (the month that a calendar's arrow brings). A
+    /// first click does not say: the button may only look different under the pointer.
     func counts(_ last: PointerAction?, from before: Data, to after: Data) -> Bool {
         guard let last else { return false }
         let row = actions.suffix(Agent.trailingRepeats(of: last, in: actions))
-        return row.count >= 2 && FrameDiff.changedBeside(Self.ends(row), before, after)
+        guard row.count >= 2 else { return false }
+        return FrameDiff.changedBeside(Self.ends(row), before, after) || !ViewPrint.same(ViewPrint.of(before), ViewPrint.of(after))
     }
 
     /// Where the pointer was before and after each of these.
