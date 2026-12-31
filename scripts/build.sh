@@ -90,7 +90,7 @@ cat > "$C/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Hover</string>
   <key>CFBundleIconFile</key><string>Hover.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.11 ($GIT_REV)</string>
+  <key>CFBundleShortVersionString</key><string>0.1.12 ($GIT_REV)</string>
   <key>CFBundleVersion</key><string>$(date +%Y%m%d%H%M)</string>
   <key>LSMinimumSystemVersion</key><string>${HOVER_MACOS:-14.0}</string>
   <key>NSHighResolutionCapable</key><true/>

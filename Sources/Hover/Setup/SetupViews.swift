@@ -236,7 +236,7 @@ struct TermsPage: View {
         ),
         (
             "laptopcomputer", "Kept on this Mac",
-            "Your keys and logs. Your words and screen are logged only if you turn on Record Tasks. Looking for updates shows GitHub your IP address."
+            "Your keys, logs and memories (sent with each request). Words and screen are logged only with Record Tasks. Update checks show GitHub your IP address."
         ),
     ]
 
