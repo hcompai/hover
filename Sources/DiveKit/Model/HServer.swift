@@ -10,6 +10,16 @@ public enum HServer: String, Sendable, CaseIterable {
     /// A set, not a loop over the cases: optimized, that loop crashes the compiler of Swift 6.4.2 on Windows.
     static let bases: Set<String> = [HServer.us.base, HServer.europe.base]
 
+    static func isH(_ url: URL?) -> Bool { url?.host.map { $0 == "hcompany.ai" || $0.hasSuffix(".hcompany.ai") } == true }
+
+    static func identify(_ request: inout URLRequest) {
+        guard isH(request.url) else { return }
+        request.setValue("hover", forHTTPHeaderField: "X-HCompany-Client-Name")
+        request.setValue("desktop", forHTTPHeaderField: "X-HCompany-Client-Type")
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        request.setValue(version, forHTTPHeaderField: "X-HCompany-Client-Version")
+    }
+
     private static let lock = NSLock()
     nonisolated(unsafe) private static var awayUntil: TimeInterval = 0
 
@@ -32,6 +42,7 @@ public enum HServer: String, Sendable, CaseIterable {
     /// 0.4 s on a healthy server, over 3 s on an overloaded one.
     static func probe(key: String, send: (URLRequest) async throws -> (Data, URLResponse)) async -> HServer? {
         var request = URLRequest(url: URL(string: HServer.europe.base + "/chat/completions")!, timeoutInterval: 3)
+        identify(&request)
         request.httpMethod = "POST"
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

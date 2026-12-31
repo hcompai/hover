@@ -73,6 +73,7 @@ import Foundation
                 URLQueryItem(name: "redirect_uri", value: redirect.absoluteString),
                 URLQueryItem(name: "code_challenge", value: challenge(verifier)),
                 URLQueryItem(name: "code_challenge_method", value: "S256"),
+                URLQueryItem(name: "client", value: "hover"),
             ]
             return open(url.url!)
         }
@@ -83,6 +84,7 @@ import Foundation
         func request(_ path: String, token: String? = nil, body: [String: String]? = nil, failure: Failure) async throws -> Data {
             try Task.checkCancellation()
             var req = URLRequest(url: portal.appendingPathComponent("api/" + path), timeoutInterval: 20)
+            HServer.identify(&req)
             req.httpShouldHandleCookies = false
             if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
             if let body {
@@ -134,6 +136,7 @@ import Foundation
 
         // If this attempt lost its window or the Vault could not be written, roll back only the key we just issued.
         var revoke = URLRequest(url: portal.appendingPathComponent("api/" + keys + issued.id.uuidString.lowercased()), timeoutInterval: 10)
+        HServer.identify(&revoke)
         revoke.httpMethod = "DELETE"
         revoke.httpShouldHandleCookies = false
         revoke.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")

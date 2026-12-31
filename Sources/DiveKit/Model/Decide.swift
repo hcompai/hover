@@ -88,6 +88,7 @@ public enum Decide {
         guard !HoloClient.isSelfHosted else { throw DecideError.noAnswer }
         let url = HoloClient.endpoint
         var request = URLRequest(url: url)
+        HServer.identify(&request)
         request.httpMethod = "POST"
         request.timeoutInterval = timeout
         request.setValue("Bearer \(client.key)", forHTTPHeaderField: "Authorization")

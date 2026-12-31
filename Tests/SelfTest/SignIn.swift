@@ -34,6 +34,7 @@ import Foundation
                     func field(_ name: String) -> String? { query.first { $0.name == name }?.value }
                     check(url.scheme == "https" && url.host == "portal.api.eu.hcompany.ai" && url.path == "/api/auth/authorize", "use the H portal")
                     check(field("provider") == "google" && field("code_challenge_method") == "S256" && field("code_verifier") == nil, "send only the challenge")
+                    check(field("client") == "hover", "the portal knows which app signs in")
                     challenge = field("code_challenge") ?? ""
                     check(challenge.count == 43 && challenges.insert(challenge).inserted, "new PKCE challenge on every attempt")
                     redirect = field("redirect_uri") ?? ""
@@ -51,6 +52,7 @@ import Foundation
                     let auth = request.value(forHTTPHeaderField: "Authorization")
                     let body = try? JSONDecoder().decode([String: String].self, from: request.httpBody ?? Data())
                     let path = String(url.absoluteString.dropFirst(HSignIn.portal.absoluteString.count + 1))
+                    check(request.value(forHTTPHeaderField: "X-HCompany-Client-Name") == "hover", "every portal request names Hover")
                     requests.append(method + " " + path)
                     check(url.host == HSignIn.portal.host && url.query == nil && !request.httpShouldHandleCookies, "no credentials in query or cookies")
                     if path == "api/auth/desktop/exchange" {

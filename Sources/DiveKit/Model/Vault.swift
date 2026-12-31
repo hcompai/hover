@@ -157,6 +157,7 @@ public enum Vault {
 
     static func checkH(key: String, send: (URLRequest) async throws -> (Data, URLResponse)) async -> Check {
         var request = URLRequest(url: URL(string: HoloClient.defaultBaseURL + "/models")!, timeoutInterval: 10)
+        HServer.identify(&request)
         request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         guard let (data, response) = try? await send(request) else { return .unreachable("Can’t reach H’s server: check your connection") }
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0

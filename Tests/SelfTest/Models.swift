@@ -16,6 +16,15 @@ import Foundation
         check(
             h.value(forHTTPHeaderField: "x-session-id") == "c-1" && other.value(forHTTPHeaderField: "x-session-id") == nil
                 && none.value(forHTTPHeaderField: "x-session-id") == nil, "session id only to the H Models API")
+        HServer.identify(&h)
+        HServer.identify(&other)
+        var lookalike = URLRequest(url: URL(string: "https://nothcompany.ai/v1/models")!)
+        HServer.identify(&lookalike)
+        check(
+            h.value(forHTTPHeaderField: "X-HCompany-Client-Name") == "hover" && h.value(forHTTPHeaderField: "X-HCompany-Client-Type") == "desktop",
+            "H's servers know the call comes from Hover")
+        check(
+            [other, lookalike].allSatisfy { $0.value(forHTTPHeaderField: "X-HCompany-Client-Name") == nil }, "no other server is told")
     }
     do {
         let main = "holo4-27b-hover", spare = "holo4-27b", fast = "holo4-35b-a3b"

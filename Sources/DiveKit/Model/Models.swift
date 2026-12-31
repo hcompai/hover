@@ -49,8 +49,7 @@ public enum HoloModels {
     public static func profile(_ id: String) -> ModelProfile {
         let base = overrides[id].flatMap(url).flatMap { LocalOnly.allows($0) ? $0 : nil } ?? HoloClient.baseURL
         // "auto" on a bare server (vLLM's qwen3_coder parser reads the model's own format); H's servers take "required".
-        let onH = base.host == "hcompany.ai" || base.host?.hasSuffix(".hcompany.ai") == true
-        let toolChoice = Preferences.toolChoice ?? (onH ? "required" : "auto")
+        let toolChoice = Preferences.toolChoice ?? (HServer.isH(base) ? "required" : "auto")
         return ModelProfile(id: id, title: titles[id] ?? id, baseURL: base, toolChoice: toolChoice)
     }
 }

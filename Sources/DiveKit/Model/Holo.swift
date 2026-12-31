@@ -42,8 +42,7 @@ public final class HoloClient: @unchecked Sendable {
     static func markDown(_ url: URL) { downLock.withLock { downUntil[url.host ?? ""] = Date().addingTimeInterval(60) } }
     /// The H key goes to H's own servers only; another server gets the key that is for it (`OwnServer.key`).
     static func key(for url: URL, hKey: String) -> String {
-        let onH = url.host.map { $0 == "hcompany.ai" || $0.hasSuffix(".hcompany.ai") } == true
-        return OwnServer.key(for: url) ?? (onH ? hKey : "none")
+        return OwnServer.key(for: url) ?? (HServer.isH(url) ? hKey : "none")
     }
     /// Calls that went to the H Models API instead (for benches and logs).
     nonisolated(unsafe) private static var fallbacks = 0
@@ -217,6 +216,7 @@ public final class HoloClient: @unchecked Sendable {
     /// is still streaming (a speculation left to finish, a hedge) does not pay a handshake; then ramps one up (`ramp`).
     public func warmUp(connections: Int = 2) async {
         var request = URLRequest(url: Self.baseURL.appendingPathComponent("models"))
+        HServer.identify(&request)
         request.setValue("Bearer \(Self.isSelfHosted ? Self.key(for: Self.baseURL, hKey: key) : key)", forHTTPHeaderField: "Authorization")
         guard LocalOnly.allows(request.url) else { return }
         let session = session(for: Self.baseURL)
@@ -238,6 +238,7 @@ public final class HoloClient: @unchecked Sendable {
         }
         guard go else { return }
         var request = URLRequest(url: url)
+        HServer.identify(&request)
         request.httpMethod = "POST"
         request.timeoutInterval = 15
         request.setValue("Bearer \(url == Self.hEndpoint ? key : Self.key(for: url, hKey: key))", forHTTPHeaderField: "Authorization")
@@ -379,6 +380,7 @@ public final class HoloClient: @unchecked Sendable {
                     try LocalOnly.require(url)
                     let inEurope = url.absoluteString.hasPrefix(HServer.europe.base)
                     var request = URLRequest(url: url)
+                    HServer.identify(&request)
                     request.httpMethod = "POST"
                     request.setValue("Bearer \(isH ? key : Self.key(for: url, hKey: key))", forHTTPHeaderField: "Authorization")
                     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -615,6 +617,7 @@ extension HoloClient {
     ) async -> SelectionEvidence? {
         guard !Task.isCancelled, !Self.isSelfHosted else { return nil }
         var r = URLRequest(url: Self.endpoint, timeoutInterval: 2)
+        HServer.identify(&r)
         r.httpMethod = "POST"
         r.setValue("application/json", forHTTPHeaderField: "Content-Type")
         r.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
