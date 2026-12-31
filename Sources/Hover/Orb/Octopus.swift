@@ -2,7 +2,7 @@ import AppKit
 import DiveKit
 import simd
 
-/// The glass look (`glassLook`): an octopus of glass. Its body comes from images (`Acts`), its eyes are drawn here, so that they
+/// The glass look (`glassLook`): an octopus of gel. Its body comes from images (`Acts`), its eyes are drawn here, so that they
 /// still follow the pointer and say what Hover is doing.
 @MainActor final class Octopus {
     private var stage = OrbStage()
@@ -49,7 +49,6 @@ import simd
 
     func tick(_ sphere: Sphere, hearing: Bool, _ dt: Double) {
         silence = hearing ? 0 : silence + dt
-        eyes.tick(sphere, dt)
         let change = Motion.still ? 1 : Float(1 - exp(-dt / 0.16))
         grey += ((sphere.ink == .steel ? 1 : 0) - grey) * change
         red += ((sphere.ink == .red ? 1 : 0) - red) * change
@@ -68,6 +67,7 @@ import simd
         let next = sphere.state == .listening ? .listen : wanted
         if next != .rest { acts.read(next) }
         stage.tick(dt, wanted: wanted, still: Motion.still) { acts[$0] != nil }
+        eyes.tick(sphere, keys: acts[stage.act]?.heads[stage.image].dropFirst(2).map(Double.init) ?? [], dt)
     }
 
     /// Nil until its images are read.
@@ -76,17 +76,24 @@ import simd
         guard let sheet = acts[stage.act] else { return nil }
         let corner = number / OrbAct.columns * side * sheet.columns + number % OrbAct.columns * side
         return Self.paint(
-            sheet.pixels, columns: sheet.columns, corner: corner, side: side, head: sheet.heads[number], eyes: eyes, grey: grey, red: red,
-            light: 1 + 0.3 * voice)
+            sheet.pixels, columns: sheet.columns, corner: corner, side: side, head: sheet.heads[number], eyes: eyes, frame: .orb, grey: grey,
+            red: red, light: 1 + 0.3 * voice)
+    }
+
+    /// How the images are framed, as `scripts/octopus.py` draws them: their side, the head's radius being 1, and how far the head is
+    /// above their middle. In the orb, that middle is the one of the circle all the arms keep to.
+    struct Frame {
+        let across: Float, above: Float
+        static let orb = Frame(across: 3.729, above: 0.45), welcome = Frame(across: 3.42, above: 0.36)
     }
 
     /// The body in a square of `side` pixels, and the eyes on it. `head`: how far up the head is, and how it leans.
     fileprivate static func paint(
-        _ pixels: [UInt32], columns: Int, corner: Int, side: Int, head: [Float], eyes: Eyes, grey: Float = 0, red: Float = 0, light: Float = 1
+        _ pixels: [UInt32], columns: Int, corner: Int, side: Int, head: [Float], eyes: Eyes, frame: Frame, grey: Float = 0, red: Float = 0,
+        light: Float = 1
     ) -> CGImage? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        // How the images are framed (`octo.py`): the size of a unit, the head's radius being 1, and how far the head is above the middle.
-        let unit = Float(side) / 3.42, above = 0.27 * unit, middle = Float(side) / 2
+        let unit = Float(side) / frame.across, above = frame.above * unit, middle = Float(side) / 2
         let lean = (cos: cos(head[1]), sin: sin(head[1])), plain = grey < 0.004 && red < 0.004 && light < 1.002
         let black = SIMD4<Float>(9, 2, 4, 255), white = SIMD4<Float>(repeating: 255)
         var bytes = Data(count: 4 * side * side)
@@ -150,7 +157,7 @@ import simd
         sphere.tick(dt); eyes.tick(sphere, dt)
         let number = Motion.still ? 0 : Int(time * 30) % Self.count
         let corner = number / Self.columns * Self.side * body.columns + number % Self.columns * Self.side
-        return Octopus.paint(body.pixels, columns: body.columns, corner: corner, side: Self.side, head: body.heads[number], eyes: eyes)
+        return Octopus.paint(body.pixels, columns: body.columns, corner: corner, side: Self.side, head: body.heads[number], eyes: eyes, frame: .welcome)
     }
 }
 
@@ -165,7 +172,8 @@ private struct Eyes {
     /// They glide or blink, by something the eye can see.
     private(set) var moving = false
 
-    mutating func tick(_ sphere: Sphere, _ dt: Double) {
+    /// `keys`: where the key it is about to hit is, and how much it looks there rather than where the state says. Empty when it does not type.
+    mutating func tick(_ sphere: Sphere, keys: [Double] = [], _ dt: Double) {
         let still = Motion.still, t = sphere.time, age = sphere.age
         func every(_ seconds: Double, for long: Double) -> Bool { !still && t.truncatingRemainder(dividingBy: seconds) < long }
         func sweep(_ speed: Double) -> Double { still ? 0 : sin(t * speed) }
@@ -196,6 +204,10 @@ private struct Eyes {
         case .done: next = .happy; look = [0, still || age > 0.7 ? 0 : 0.6 * abs(sin(age * 9))]
         case .failed: next = .crossed; look = [still ? 0 : 0.5 * exp(-age * 5) * sin(age * 46), 0]
         }
+        if keys.count == 3 {
+            look = simd_mix(look, [keys[0], keys[1]], .init(repeating: keys[2]))
+            tall += (0.8 - tall) * keys[2]; wide += (1 - wide) * keys[2]
+        }
         let before = SIMD4(x, y, self.tall, closed)
         func near(_ now: inout Float, _ to: Double, _ time: Double) { now += (Float(to) - now) * (still ? 1 : Float(1 - exp(-dt / time))) }
         near(&x, look.x, 0.06); near(&y, look.y, 0.06); near(&self.tall, tall, 0.07); near(&self.wide, wide, 0.07)
@@ -210,13 +222,13 @@ private struct Eyes {
         guard abs(py) < 0.75 else { return (0, 0) }
         for side: Float in [-1, 1] {
             // On the ball: the eye turned away gets thinner.
-            let cx = side * 0.27 + x * 0.2, cy = -0.04 + y * 0.2, flat = max(0.4, 1 - cx * cx).squareRoot()
+            let cx = side * 0.382 + x * 0.17, cy = -0.04 + y * 0.2, flat = max(0.4, 1 - cx * cx).squareRoot()
             let u = (px - cx) / flat, v = py - cy
             guard abs(u) < 0.3, abs(v) < 0.4 else { continue }
             let far: Float
             switch shape {
             case .round:
-                let a = 0.14 * wide, b = max(0.045, 0.235 * tall * (1 - closed)), k = hypot(u / a, v / b)
+                let a = 0.146 * wide, b = max(0.045, 0.236 * tall * (1 - closed)), k = hypot(u / a, v / b)
                 // The distance to an ellipse, near enough at its edge.
                 far = k < 0.001 ? -min(a, b) : k * (k - 1) / hypot(u / (a * a), v / (b * b))
             case .happy, .asleep:
@@ -235,9 +247,10 @@ private struct Eyes {
             }
             let ink = min(1, max(0, 0.5 - far / blur))
             guard ink > 0 else { continue }
-            // The window again, small, on their upper left.
-            let shine = shape == .round && tall > 0.6 && closed < 0.5 ? 0.9 * exp(-pow(hypot((u + 0.035) / 0.036, (v - 0.115 * tall) / 0.05), 2)) : 0
-            return (ink, shine)
+            guard shape == .round, tall > 0.6, closed < 0.5 else { return (ink, 0) }
+            // Two glints: a large one on their upper left, a small one across.
+            func glint(_ x: Float, _ y: Float, _ size: Float) -> Float { min(1, max(0, 0.5 + (size - hypot(u - x, (v - y * tall) * 0.82)) / blur)) }
+            return (ink, max(glint(-0.041, 0.104, 0.038), 0.5 * glint(0.044, -0.094, 0.018)))
         }
         return (0, 0)
     }

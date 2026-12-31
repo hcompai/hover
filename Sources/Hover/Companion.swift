@@ -191,7 +191,7 @@ private final class HandView: LayerView {
         /// The outline of the arrow of glass, from its tip, y up.
         private static let glassEdge: CGPath = {
             let path = CGMutablePath(), side = H.Pointer.glass
-            path.addLines(between: [(0.18, 0.84), (0.83, 0.56), (0.55, 0.42), (0.46, 0.17)].map { CGPoint(x: ($0.0 - 0.18) * side, y: ($0.1 - 0.84) * side) })
+            path.addLines(between: [(0.18, 0.84), (0.82, 0.55), (0.60, 0.41), (0.45, 0.16)].map { CGPoint(x: ($0.0 - 0.18) * side, y: ($0.1 - 0.84) * side) })
             path.closeSubpath()
             return path
         }()

@@ -7,7 +7,7 @@ import DiveKit
         /// Blue, green, red, opacity: a byte each, already multiplied.
         let pixels: [UInt32]
         let columns: Int
-        /// For each image, how far up the head is, and how it leans.
+        /// For each image, how far up the head is, and how it leans. While it types, also where it looks, and how much it looks there.
         let heads: [[Float]]
     }
 
@@ -49,7 +49,7 @@ import DiveKit
             page.width >= columns * side, page.height >= (count + columns - 1) / columns * side,
             let url = Bundle.main.url(forResource: "heads", withExtension: "json", subdirectory: "Acts"),
             let all = try? JSONDecoder().decode([String: [[Float]]].self, from: Data(contentsOf: url))[table],
-            all.count == count * every, all.allSatisfy({ $0.count == 2 })
+            all.count == count * every, all.allSatisfy({ $0.count == 2 || $0.count == 5 })
         else { return nil }
         let heads = stride(from: 0, to: all.count, by: every).map { all[$0] }
         let row = page.bytesPerRow / 4, size = row * page.height

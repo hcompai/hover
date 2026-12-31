@@ -1,10 +1,10 @@
 import Foundation
 
-/// What the octopus does with its arms (`glassLook`). Each is a sheet of images made in Blender: `Resources/Acts`, named as here.
+/// What the octopus does with its arms (`glassLook`). Each is a sheet of images drawn by `scripts/octopus.py`: `Resources/Acts`, named as here.
 public enum OrbAct: String, CaseIterable, Sendable {
     /// Curled up under it. The others start from here and come back to it.
     case rest
-    /// Two arms hold headphones, four press keys, one is up to ask, two are up for joy, all hang, all lie flat.
+    /// Two arms hold headphones, four press keys, one is up to ask, two are up for joy, all lie flat, all are tucked in.
     case listen, type, ask, cheer, slump, sleep
 
     /// The images of a sheet: it comes in, goes round, and leaves. `rest` only goes round.
