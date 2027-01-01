@@ -1,0 +1,142 @@
+name: Hover
+options:
+  deploymentTarget:
+    iOS: "27.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64
+packages:
+  HoverShared:
+    path: ../Shared
+  CellUse:
+    path: ../Engine
+  CellUseNative:
+    path: ../Engine/Runtime
+  DeviceHubKit:
+    path: ../Engine/.build/devicehub/Packages/DeviceHubKit
+targets:
+  DeviceHubLive:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: ../Engine/.build/devicehub/Sources/DeviceHubLive
+    dependencies:
+      - framework: ../Engine/.build/devicehub/Rust/Artifacts/DeviceHubFFI.xcframework
+        embed: false
+        link: false
+      - package: DeviceHubKit
+        product: DeviceHubCore
+        link: false
+      - package: DeviceHubKit
+        product: DeviceHubClient
+        link: false
+      - package: DeviceHubKit
+        product: DeviceHubDiagnostics
+        link: false
+      - package: DeviceHubKit
+        product: DeviceHubPersistence
+        link: false
+      - package: DeviceHubKit
+        product: DeviceHubTransport
+        link: false
+    settings:
+      base:
+        DEFINES_MODULE: YES
+        PRODUCT_MODULE_NAME: DeviceHubLive
+        SKIP_INSTALL: YES
+        SWIFT_INSTALL_OBJC_HEADER: NO
+  HoverWidget:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Common, Shared.xcassets]
+    configFiles: &config
+      Debug: ../Engine/Config/Project.xcconfig
+      Release: ../Engine/Config/Project.xcconfig
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        INFOPLIST_FILE: Config/Widget.plist
+        PRODUCT_BUNDLE_IDENTIFIER: $(PROBE_BUNDLE_ID).activity
+        DEVELOPMENT_TEAM: $(PROBE_TEAM)
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+  Hover:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Simulator
+      - Common
+      - Assets.xcassets
+      - Shared.xcassets
+      - path: Fonts/PlusJakartaSans.ttf
+      - path: Fonts/OFL-PlusJakartaSans.txt
+      - path: Resources/SileroVAD.mlmodelc
+        type: folder
+        buildPhase: resources
+      - path: ../Engine/Runtime/Sources/PhoneProbeRouting
+      - path: ../Engine/THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+      - path: ../Engine/LICENSE
+        buildPhase: resources
+      - path: ../Engine/NOTICE
+        buildPhase: resources
+      - path: ../Engine/Licenses/DeviceHub-MIT.txt
+        buildPhase: resources
+      - path: ../Engine/.build/devicehub/Licenses
+        buildPhase: resources
+        type: folder
+    configFiles: *config
+    dependencies:
+      - target: DeviceHubLive
+        embed: false
+      - framework: ../Engine/.build/devicehub/Rust/Artifacts/DeviceHubFFI.xcframework
+        embed: false
+      - {package: HoverShared, product: DiveKit}
+      - {package: CellUseNative, product: PhoneProbeCore}
+      - {package: CellUseNative, product: CellUseRuntime}
+      - {package: CellUse, product: CellUse}
+      - {package: CellUse, product: CellUseTunnel}
+      - {package: DeviceHubKit, product: DeviceHubMedia}
+      - {package: DeviceHubKit, product: DeviceHubCore}
+      - {package: DeviceHubKit, product: DeviceHubClient}
+      - {package: DeviceHubKit, product: DeviceHubDiagnostics}
+      - {package: DeviceHubKit, product: DeviceHubPersistence}
+      - {package: DeviceHubKit, product: DeviceHubTransport}
+      - target: HoverWidget
+        embed: true
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: Config/Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: $(PROBE_BUNDLE_ID)
+        DEVELOPMENT_TEAM: $(PROBE_TEAM)
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1"
+  HoverBench:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Bench]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        SWIFT_OBJC_BRIDGING_HEADER: Bench/Finger.h
+        PRODUCT_BUNDLE_IDENTIFIER: $(PRODUCT_NAME:lower).bench
+        GENERATE_INFOPLIST_FILE: YES
+        TARGETED_DEVICE_FAMILY: "1"
+schemes:
+  Bench:
+    build:
+      targets:
+        HoverBench: all
+    test:
+      targets: [HoverBench]
+  Hover:
+    build:
+      targets:
+        Hover: all

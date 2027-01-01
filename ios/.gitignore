@@ -1,0 +1,6 @@
+.build*
+.rec.log
+*.xcodeproj
+Package.resolved
+Local.xcconfig
+Shared/DiveKit/

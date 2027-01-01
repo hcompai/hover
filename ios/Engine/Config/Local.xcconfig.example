@@ -1,0 +1,3 @@
+// Copy to Local.xcconfig. A free Apple account is enough: the team is in Xcode, Settings, Accounts.
+PROBE_BUNDLE_ID = com.example.hover
+PROBE_TEAM =
